@@ -1,5 +1,9 @@
-// Authorization helpers. Every public query and mutation starts with one of
-// these, so access rules live in the backend, not in the UI.
+// Authorization helpers.
+//
+// Who the caller is (signed in? admin?) is enforced by the function wrappers in
+// ./functions.ts, which call requireUser / requireAdmin. Whether the caller may
+// act on a particular record depends on the arguments, so each function calls
+// one of the assert* helpers below with the user the wrapper gave it.
 //
 // Principles:
 // - Identity comes only from ctx.auth (the verified Clerk JWT). Functions never
@@ -9,21 +13,11 @@
 //   tools or act on their requests.
 // - Private records (requests, loans) answer NOT_FOUND to non-participants, so
 //   callers cannot probe which ids exist.
-import { ConvexError } from "convex/values";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
+import { fail } from "./errors";
 
 type Ctx = QueryCtx | MutationCtx;
-
-export type AuthErrorCode =
-  | "UNAUTHENTICATED"
-  | "USER_NOT_REGISTERED"
-  | "FORBIDDEN"
-  | "NOT_FOUND";
-
-export function fail(code: AuthErrorCode, message?: string): never {
-  throw new ConvexError({ code, message: message ?? code });
-}
 
 async function findUserByToken(ctx: Ctx, tokenIdentifier: string) {
   return await ctx.db
@@ -54,38 +48,36 @@ export async function requireAdmin(ctx: Ctx): Promise<Doc<"users">> {
   return user;
 }
 
-/** The caller must own this (non-deleted) tool. Admin does not bypass this. */
-export async function requireToolOwner(ctx: Ctx, toolId: Id<"tools">) {
-  const user = await requireUser(ctx);
+/** The user must own this (non-deleted) tool. Admin does not bypass this. */
+export async function assertToolOwner(ctx: Ctx, user: Doc<"users">, toolId: Id<"tools">) {
   const tool = await ctx.db.get("tools", toolId);
   if (!tool || tool.status === "deleted") fail("NOT_FOUND");
   if (tool.ownerId !== user._id) fail("FORBIDDEN", "Not your tool");
-  return { user, tool };
+  return tool;
 }
 
 /**
- * The caller must be the borrower or the tool owner on this request.
+ * The user must be the borrower or the tool owner on this request.
  * Returns which side they are on; the caller decides what that side may do
  * (owner approves or declines, borrower cancels).
  */
-export async function requireRequestParty(
+export async function assertRequestParty(
   ctx: Ctx,
+  user: Doc<"users">,
   requestId: Id<"borrowRequests">,
 ) {
-  const user = await requireUser(ctx);
   const request = await ctx.db.get("borrowRequests", requestId);
   if (!request) fail("NOT_FOUND");
-  if (request.ownerId === user._id) return { user, request, side: "owner" as const };
-  if (request.borrowerId === user._id) return { user, request, side: "borrower" as const };
+  if (request.ownerId === user._id) return { request, side: "owner" as const };
+  if (request.borrowerId === user._id) return { request, side: "borrower" as const };
   fail("NOT_FOUND");
 }
 
-/** The caller must be the lender or the borrower on this loan. */
-export async function requireLoanParty(ctx: Ctx, loanId: Id<"loans">) {
-  const user = await requireUser(ctx);
+/** The user must be the lender or the borrower on this loan. */
+export async function assertLoanParty(ctx: Ctx, user: Doc<"users">, loanId: Id<"loans">) {
   const loan = await ctx.db.get("loans", loanId);
   if (!loan) fail("NOT_FOUND");
-  if (loan.lenderId === user._id) return { user, loan, side: "lender" as const };
-  if (loan.borrowerId === user._id) return { user, loan, side: "borrower" as const };
+  if (loan.lenderId === user._id) return { loan, side: "lender" as const };
+  if (loan.borrowerId === user._id) return { loan, side: "borrower" as const };
   fail("NOT_FOUND");
 }
