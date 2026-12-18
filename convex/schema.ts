@@ -33,7 +33,7 @@ export default defineSchema({
     deletedBy: v.optional(v.id("users")),
   })
     .index("by_status_and_category", ["status", "category"])
-    .index("by_owner", ["ownerId"]),
+    .index("by_owner_and_status", ["ownerId", "status"]),
 
   // A request is an intent; it becomes a loan only when the owner approves.
   borrowRequests: defineTable({

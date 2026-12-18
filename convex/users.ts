@@ -1,6 +1,8 @@
 import { v } from "convex/values";
-import { internalMutation, mutation, query } from "./_generated/server";
-import { fail, getCurrentUser } from "./lib/auth";
+import { internalMutation } from "./_generated/server";
+import { getCurrentUser } from "./lib/auth";
+import { fail } from "./lib/errors";
+import { adminMutation, adminQuery, identityMutation, publicQuery } from "./lib/functions";
 import { role } from "./lib/validators";
 
 /**
@@ -8,11 +10,10 @@ import { role } from "./lib/validators";
  * identity. Called by the client right after sign-in.
  * New users always start as role "user"; nothing here accepts a role.
  */
-export const store = mutation({
+export const store = identityMutation({
   args: {},
   handler: async (ctx) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) fail("UNAUTHENTICATED");
+    const { identity } = ctx;
 
     const name = identity.name ?? identity.nickname ?? "Neighbor";
     const email = identity.email;
@@ -39,8 +40,12 @@ export const store = mutation({
   },
 });
 
-/** The caller's own profile: only what the UI needs. */
-export const me = query({
+/**
+ * The caller's own profile: only what the UI needs. Public so it can answer
+ * null for signed-out visitors instead of throwing; it only ever returns the
+ * caller's own record.
+ */
+export const me = publicQuery({
   args: {},
   handler: async (ctx) => {
     const user = await getCurrentUser(ctx);
@@ -72,5 +77,29 @@ export const setRole = internalMutation({
     if (matches.length > 1) throw new Error(`Several users share ${email}; refusing to guess.`);
     await ctx.db.patch("users", matches[0]._id, { role });
     return { userId: matches[0]._id, role };
+  },
+});
+
+/** Admin: everyone, for the Trusted Lender toggle. No emails. */
+export const adminList = adminQuery({
+  args: {},
+  handler: async (ctx) => {
+    const users = await ctx.db.query("users").order("desc").take(200);
+    return users.map((user) => ({
+      _id: user._id,
+      name: user.name,
+      role: user.role,
+      isTrustedLender: user.isTrustedLender,
+    }));
+  },
+});
+
+/** Admin marks (or unmarks) a lender as Trusted Lender. */
+export const adminSetTrustedLender = adminMutation({
+  args: { userId: v.id("users"), isTrustedLender: v.boolean() },
+  handler: async (ctx, { userId, isTrustedLender }) => {
+    const user = await ctx.db.get("users", userId);
+    if (!user) fail("NOT_FOUND");
+    await ctx.db.patch("users", userId, { isTrustedLender });
   },
 });

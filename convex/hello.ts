@@ -1,23 +1,6 @@
-// Phase 0 smoke tests. Removed once the real functions exist.
+// Phase 0 smoke test. Removed once the real n8n integration exists (Phase 3).
 import { v } from "convex/values";
-import { env, internalAction, query } from "./_generated/server";
-
-/**
- * Next.js -> Convex and Clerk -> Convex. Also reports which profile claims the
- * Clerk token carries (presence only, never the values), so we can confirm
- * `email` reaches Convex before relying on it.
- */
-export const whoami = query({
-  args: {},
-  handler: async (ctx) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) return null;
-    return {
-      subject: identity.subject,
-      claims: { email: Boolean(identity.email), name: Boolean(identity.name) },
-    };
-  },
-});
+import { env, internalAction } from "./_generated/server";
 
 /**
  * Convex -> n8n: POSTs to an n8n webhook. Internal, so no client can use it to
