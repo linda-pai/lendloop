@@ -1,21 +1,32 @@
 // Phase 0 smoke tests. Removed once the real functions exist.
 import { v } from "convex/values";
-import { action, query } from "./_generated/server";
+import { env, internalAction, query } from "./_generated/server";
 
-/** Next.js -> Convex and Clerk -> Convex: returns the Clerk user id, or null. */
+/**
+ * Next.js -> Convex and Clerk -> Convex. Also reports which profile claims the
+ * Clerk token carries (presence only, never the values), so we can confirm
+ * `email` reaches Convex before relying on it.
+ */
 export const whoami = query({
   args: {},
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
-    return identity ? { subject: identity.subject } : null;
+    if (!identity) return null;
+    return {
+      subject: identity.subject,
+      claims: { email: Boolean(identity.email), name: Boolean(identity.name) },
+    };
   },
 });
 
-/** Convex -> n8n: POSTs to an n8n webhook. Run with `npx convex run hello:pingN8n`. */
-export const pingN8n = action({
+/**
+ * Convex -> n8n: POSTs to an n8n webhook. Internal, so no client can use it to
+ * make the backend send requests. Run from the CLI: `npx convex run hello:pingN8n`.
+ */
+export const pingN8n = internalAction({
   args: { path: v.optional(v.string()) },
   handler: async (_ctx, { path = "/webhook-test/hello" }) => {
-    const base = process.env.N8N_WEBHOOK_BASE_URL;
+    const base = env.N8N_WEBHOOK_BASE_URL;
     if (!base) throw new Error("N8N_WEBHOOK_BASE_URL is not set");
     const res = await fetch(`${base}${path}`, {
       method: "POST",
