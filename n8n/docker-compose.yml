@@ -14,5 +14,14 @@ services:
     volumes:
       - n8n_data:/home/node/.n8n
 
+  # Local mail catcher. n8n sends notification emails to mailpit:1025 over the
+  # compose network; nothing leaves the machine and no SMTP credentials exist.
+  # Read the caught mail at http://localhost:8025.
+  mailpit:
+    image: axllent/mailpit:latest # pin to a fixed version after first run
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025" # web UI only; SMTP (1025) is not published to the host
+
 volumes:
   n8n_data:
