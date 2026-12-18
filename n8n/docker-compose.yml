@@ -1,0 +1,18 @@
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest # pin to a fixed version after first run
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678" # bind to localhost only
+    environment:
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY:?Set N8N_ENCRYPTION_KEY in n8n/.env}
+      - GENERIC_TIMEZONE=Asia/Taipei
+      - TZ=Asia/Taipei
+      - N8N_DIAGNOSTICS_ENABLED=false
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # lets n8n reach the local Convex backend
+    volumes:
+      - n8n_data:/home/node/.n8n
+
+volumes:
+  n8n_data:
