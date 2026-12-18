@@ -1,54 +1,73 @@
 "use client";
 
-// Phase 0/1 connectivity check. Replaced by the real public page in Phase 2.
-import { SignInButton, UserButton } from "@clerk/nextjs";
-import { useQuery } from "convex/react";
+// Public landing page. Reads tools.listPublic, which returns only name and
+// category: no owner details reach a signed-out visitor.
+import { useState } from "react";
+import Link from "next/link";
+import { SignInButton } from "@clerk/nextjs";
+import { useConvexAuth, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
-import { useStoreUser } from "@/hooks/useStoreUser";
+import { buttonClass, EmptyState, inputClass } from "@/components/ui";
+import { CATEGORIES, CATEGORY_LABELS, type ToolCategory } from "@/lib/labels";
 
 export default function Home() {
-  const { isLoading, isAuthenticated } = useStoreUser();
+  const { isAuthenticated, isLoading } = useConvexAuth();
+  const [category, setCategory] = useState<ToolCategory | "">("");
+  const tools = useQuery(api.tools.listPublic, category ? { category } : {});
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-col gap-6 p-10">
-      <h1 className="text-2xl font-semibold">LendLoop: setup check</h1>
-
-      <section className="rounded border p-4">
-        <h2 className="font-medium">Clerk</h2>
-        {isLoading ? (
-          <p className="mt-2">Loading auth...</p>
-        ) : isAuthenticated ? (
-          <div className="mt-2 flex items-center gap-2">
-            <UserButton /> Signed in and stored in Convex
-          </div>
+    <main className="mx-auto w-full max-w-3xl px-6 py-12">
+      <header className="mb-10 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-semibold">LendLoop</h1>
+          <p className="mt-1 text-zinc-600">Borrow what you need. Lend what you don&apos;t.</p>
+        </div>
+        {isLoading ? null : isAuthenticated ? (
+          <Link href="/tools" className={buttonClass}>
+            Open LendLoop
+          </Link>
         ) : (
           <SignInButton mode="modal">
-            <button className="mt-2 rounded bg-black px-3 py-1.5 text-white">
-              Sign in to lend or borrow
-            </button>
+            <button className={buttonClass}>Sign in to lend or borrow</button>
           </SignInButton>
         )}
-      </section>
+      </header>
 
-      {isAuthenticated && <SignedInChecks />}
+      <section>
+        <div className="mb-4 flex items-center justify-between gap-4">
+          <h2 className="text-lg font-medium">Tools available in the neighborhood</h2>
+          <label className="flex items-center gap-2 text-sm">
+            <span className="sr-only">Category</span>
+            <select
+              className={inputClass}
+              value={category}
+              onChange={(e) => setCategory(e.target.value as ToolCategory | "")}
+            >
+              <option value="">All categories</option>
+              {CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {CATEGORY_LABELS[c]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        {tools === undefined ? (
+          <p className="text-sm text-zinc-500">Loading...</p>
+        ) : tools.length === 0 ? (
+          <EmptyState>No tools listed yet.</EmptyState>
+        ) : (
+          <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200">
+            {tools.map((tool, i) => (
+              <li key={i} className="flex items-center justify-between px-4 py-3">
+                <span>{tool.name}</span>
+                <span className="text-sm text-zinc-500">{CATEGORY_LABELS[tool.category]}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </main>
-  );
-}
-
-function SignedInChecks() {
-  const whoami = useQuery(api.hello.whoami);
-  const me = useQuery(api.users.me);
-
-  return (
-    <>
-      <section className="rounded border p-4">
-        <h2 className="font-medium">Convex whoami (token claims present?)</h2>
-        <pre className="mt-2 text-sm">{JSON.stringify(whoami, null, 2) ?? "loading..."}</pre>
-      </section>
-      <section className="rounded border p-4">
-        <h2 className="font-medium">users.me (role lives in Convex)</h2>
-        <pre className="mt-2 text-sm">{JSON.stringify(me, null, 2) ?? "loading..."}</pre>
-      </section>
-    </>
   );
 }
