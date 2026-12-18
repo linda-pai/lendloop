@@ -1,0 +1,86 @@
+# Decision log
+
+Short records of design choices: what we chose, what else we considered, and
+the cost we accepted. Newest at the bottom.
+
+## 001. Convex local deployment for development
+
+- **Choice:** Run the Convex backend locally (`npx convex dev`, no account needed).
+- **Why:** Convex and n8n both run on the developer machine, so they reach each
+  other without a tunnel. Reviewers can run the project without a Convex account.
+- **Alternatives:** Convex cloud dev deployment plus a tunnel (cloudflared/ngrok)
+  for n8n. Closer to production, but adds a moving part that can drop.
+- **Cost:** No public URL, so third-party webhooks (for example Clerk) cannot
+  reach the backend in development. See 002.
+
+## 002. Users are stored by a client-called mutation, not a Clerk webhook
+
+- **Choice:** After sign-in the client calls `users.store`, which upserts the
+  user from the verified JWT (`ctx.auth`), keyed by `tokenIdentifier`.
+- **Why:** The local backend cannot receive webhooks (001). A webhook would also
+  add a second signing secret and trust boundary next to the n8n one, which is
+  the integration this project is meant to show.
+- **Cost:** A changed email reaches Convex only on the next sign-in, and a user
+  deleted in Clerk is not deleted in Convex.
+- **Production:** Add a verified Clerk webhook for `user.updated` and
+  `user.deleted`. Deletion sync matters for data retention and erasure rights,
+  especially for health data.
+
+## 003. Roles live in Convex, not in Clerk metadata
+
+- **Choice:** `users.role` in Convex is the only source of truth for authorization.
+- **Why:** Role checks run in the same transaction as the data they protect, and
+  a role change takes effect immediately instead of when a JWT expires.
+- **Admin bootstrap:** `users:setRole` is an `internalMutation`, runnable only
+  from the CLI with deployment credentials. No client path can grant a role.
+
+## 004. Least-privilege authorization helpers
+
+- **Choice:** `requireUser`, `requireAdmin`, `requireToolOwner`,
+  `requireRequestParty`, `requireLoanParty` in `convex/lib/auth.ts`. Identity
+  comes only from `ctx.auth`; no function accepts a userId or role from the client.
+- **Admin does not bypass ownership.** Admins can remove any listing, view all
+  loans and mark Trusted Lenders, but cannot edit other people's tools or act on
+  their requests. Each admin power is a separate, explicit function.
+- **Non-participants get NOT_FOUND, not FORBIDDEN,** on private records
+  (requests, loans), so callers cannot learn which ids exist.
+
+## 005. Calendar dates stored as "YYYY-MM-DD" strings
+
+- **Why:** Lending is by whole days. Date strings avoid timezone drift (an
+  evening in Taipei is still the same calendar day for a user elsewhere when the
+  date is fixed at request time) and compare correctly as strings, which lets
+  the overdue lookup be an index range on `dueDate`.
+
+## 006. Requests and loans are separate tables
+
+- **Why:** A request is an intent that can be declined or cancelled; a loan is
+  the fact that a tool is lent out. Keeping them apart keeps each state machine
+  small and gives admins a clean "all loans" view.
+
+## 007. Tools are soft-deleted
+
+- **Choice:** Deleting a listing sets `status: "deleted"`, `deletedAt`, `deletedBy`.
+- **Why:** Loans and requests keep valid references, and an admin removal leaves
+  an audit trail of who removed what and when.
+
+## 008. Data minimization in the schema
+
+- `users.email` is stored only because notifications need it and is never
+  returned by public queries.
+- Public queries return explicit projections (for the landing page: tool
+  `name` and `category` only), not whole documents with fields hidden later.
+
+## 009. Real (caught) email instead of a logged mock
+
+- **Choice:** Store `users.email` and send notifications as email, delivered to
+  a local Mailpit container. Nothing leaves the machine; no SMTP credentials exist.
+- **Why:** The brief allows a logged mock, which would let us store no email at
+  all. We chose email so reviewers can see each notification and reminder as a
+  real message, which also makes failure and retry behavior easy to observe.
+- **Cost:** One more piece of personal data. Mitigations: email is stored only
+  on `users`, never returned by public queries, and sent to n8n only in the
+  payload of the notification that needs it, together with tool name, dates and
+  status, nothing else.
+- **Not from the brief:** This is our assumption, as are 004 (admin cannot edit
+  others' tools), 005 (date format) and 007 (soft delete).
