@@ -84,3 +84,25 @@ the cost we accepted. Newest at the bottom.
   status, nothing else.
 - **Not from the brief:** This is our assumption, as are 004 (admin cannot edit
   others' tools), 005 (date format) and 007 (soft delete).
+
+## 010. Authentication by default through function wrappers
+
+- **Choice:** Public functions are built from wrappers in
+  `convex/lib/functions.ts` (`userQuery`, `userMutation`, `adminQuery`,
+  `adminMutation`, `identityMutation`, `publicQuery`), made with
+  `convex-helpers` custom functions. The wrappers verify the caller and put
+  their record on `ctx.user`.
+- **Enforced by lint:** ESLint forbids importing the raw `query`, `mutation`
+  and `action` builders anywhere else. A new function is therefore
+  authenticated unless its author deliberately picks `publicQuery`, which
+  stands out in review.
+- **Why not Next.js middleware:** The browser talks to Convex directly over a
+  WebSocket, so `src/proxy.ts` only gates page navigation (UX). It cannot
+  protect data.
+- **Why the dependency:** Hand-written wrappers tend to lose the argument,
+  `ctx` and return types that flow through to the client. `convex-helpers` is
+  maintained by the Convex team (`get-convex`), is recommended by the Convex
+  docs shipped with this version, and is pinned by `package-lock.json`.
+- **What the wrappers cannot do:** Whether the caller may act on a specific
+  tool, request or loan depends on the arguments. Those checks stay explicit
+  in each function (`assertToolOwner`, `assertRequestParty`, `assertLoanParty`).
