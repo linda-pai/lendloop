@@ -24,7 +24,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="mx-auto w-full max-w-4xl px-6 py-8">
-      <header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-zinc-200 pb-4">
+      <header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-zinc-200 dark:border-zinc-800 pb-4">
         <Link href="/" className="text-lg font-semibold">
           LendLoop
         </Link>
@@ -34,7 +34,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
               key={item.href}
               href={item.href}
               className={`rounded-md px-3 py-1.5 ${
-                pathname === item.href ? "bg-zinc-900 text-white" : "hover:bg-zinc-100"
+                pathname === item.href ? "bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900" : "hover:bg-zinc-100 dark:hover:bg-zinc-800"
               }`}
             >
               {item.label}

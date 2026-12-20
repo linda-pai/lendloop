@@ -11,7 +11,7 @@ import { buttonClass } from "@/components/ui";
 
 export function SignedInOnly({ children }: { children: ReactNode }) {
   const { isLoading, isAuthenticated } = useStoreUser();
-  if (isLoading) return <p className="text-sm text-zinc-500">Loading...</p>;
+  if (isLoading) return <p className="text-sm text-zinc-500 dark:text-zinc-400">Loading...</p>;
   if (!isAuthenticated) {
     return (
       <SignInButton mode="modal">

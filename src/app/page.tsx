@@ -20,7 +20,7 @@ export default function Home() {
       <header className="mb-10 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold">LendLoop</h1>
-          <p className="mt-1 text-zinc-600">Borrow what you need. Lend what you don&apos;t.</p>
+          <p className="mt-1 text-zinc-600 dark:text-zinc-400">Borrow what you need. Lend what you don&apos;t.</p>
         </div>
         {isLoading ? null : isAuthenticated ? (
           <Link href="/tools" className={buttonClass}>
@@ -54,15 +54,15 @@ export default function Home() {
         </div>
 
         {tools === undefined ? (
-          <p className="text-sm text-zinc-500">Loading...</p>
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">Loading...</p>
         ) : tools.length === 0 ? (
           <EmptyState>No tools listed yet.</EmptyState>
         ) : (
-          <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200">
+          <ul className="divide-y divide-zinc-200 dark:divide-zinc-800 rounded-lg border border-zinc-200 dark:border-zinc-800">
             {tools.map((tool, i) => (
               <li key={i} className="flex items-center justify-between px-4 py-3">
                 <span>{tool.name}</span>
-                <span className="text-sm text-zinc-500">{CATEGORY_LABELS[tool.category]}</span>
+                <span className="text-sm text-zinc-500 dark:text-zinc-400">{CATEGORY_LABELS[tool.category]}</span>
               </li>
             ))}
           </ul>
