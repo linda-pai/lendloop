@@ -7,7 +7,8 @@ import { useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
 import { buttonClass, EmptyState, ErrorText, secondaryButtonClass, StatusBadge } from "@/components/ui";
-import { formatRange } from "@/lib/dates";
+import { AutomationActivity } from "@/components/AutomationActivity";
+import { formatRange, localToday } from "@/lib/dates";
 import { errorMessage } from "@/lib/errors";
 
 type RequestRow = FunctionReturnType<typeof api.requests.listMine>[number];
@@ -66,6 +67,9 @@ function RequestItem({ row, viewer }: { row: RequestRow; viewer: "borrower" | "o
             {viewer === "borrower" ? `Lender: ${row.otherPartyName}` : `Requested by ${row.otherPartyName}`}
             {" · "}
             {formatRange(row.startDate, row.endDate)}
+            {activeLoan && activeLoan.dueDate < localToday() && (
+              <span className="font-medium text-red-700 dark:text-red-400"> · Overdue</span>
+            )}
           </p>
         </div>
         <div className="flex gap-1">
@@ -73,6 +77,7 @@ function RequestItem({ row, viewer }: { row: RequestRow; viewer: "borrower" | "o
           {row.loan && <StatusBadge status={row.loan.status === "active" ? "active" : "returned"} />}
         </div>
       </div>
+      <AutomationActivity items={row.activity} otherPartyName={row.otherPartyName} />
       <ErrorText message={error} />
       <div className="flex gap-2">
         {viewer === "owner" && pending && (
