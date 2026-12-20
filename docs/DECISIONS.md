@@ -106,3 +106,24 @@ the cost we accepted. Newest at the bottom.
 - **What the wrappers cannot do:** Whether the caller may act on a specific
   tool, request or loan depends on the arguments. Those checks stay explicit
   in each function (`assertToolOwner`, `assertRequestParty`, `assertLoanParty`).
+
+## 011. Signed n8n integration: claim before send, never guess
+
+- **Signing:** Both directions use HS256 JWTs (HMAC-SHA256 with a shared
+  secret), one secret per direction. The claims are the message, so the
+  signature covers every field. n8n's Webhook node verifies incoming tokens
+  before any workflow node runs; Convex verifies issuer, audience, age (five
+  minutes), the `purpose` claim per route, and a single-use `jti`.
+- **Outbox:** A request mutation writes its notification row in the same
+  transaction as the status change, then schedules delivery.
+- **Claim before send:** n8n claims an event from Convex before emailing. Only
+  the first claim wins, so retries and replays cannot send twice.
+- **Unknown outcome:** If Convex times out after n8n has claimed an event, the
+  email may already be out. The event stays claimed instead of being
+  re-queued; n8n reports "sent" when done, or the hourly cleanup marks it
+  failed for an admin to retry. A duplicate email is worse than a late one.
+- **Bounded retries:** Convex retries delivery five times with backoff, then
+  marks the event failed. The admin page shows failures, the error workflow's
+  reports, and a Retry button.
+- **Accepted gap:** An admin retry after an unknown outcome can still send a
+  second email. That is a deliberate human decision, made with the error in view.

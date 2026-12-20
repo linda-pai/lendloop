@@ -13,18 +13,17 @@
 // The HTTP endpoints in ./http.ts verify n8n's signature, then call the
 // internal functions below. None of these are reachable from a browser.
 import { v } from "convex/values";
-import {
-  env,
-  internalAction,
-  internalMutation,
-  internalQuery,
-  type MutationCtx,
-} from "./_generated/server";
+import { env, internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { signForN8n } from "./lib/automationTokens";
-import { adminQuery } from "./lib/functions";
+import { fail } from "./lib/errors";
+import { adminMutation, adminQuery } from "./lib/functions";
+import { findEventByKey } from "./lib/outbox";
 
 const MAX_DELIVERY_ATTEMPTS = 5;
+// Longer than n8n's worst case (claim, email with retries, report back), so a
+// timeout is rare. A timeout still leaves the outcome unknown; see below.
+const DELIVERY_TIMEOUT_MS = 60_000;
 // Wait before retry n (after attempt n failed): 30 s, 2 min, 10 min, 30 min.
 const RETRY_DELAYS_MS = [30_000, 120_000, 600_000, 1_800_000];
 const STALE_CLAIM_MS = 15 * 60_000;
@@ -34,16 +33,10 @@ const MAX_TEXT = 500;
 // tokens, so a forwarded email reveals nothing beyond its own text. They are
 // built here and travel inside the signed payload, so they cannot be swapped
 // for a phishing URL on the way to n8n.
-const appUrl = (path: string) => `${(env.APP_BASE_URL ?? "http://localhost:3000").replace(/\/$/, "")}${path}`;
+const appUrl = (path: string) =>
+  `${(env.APP_BASE_URL ?? "http://localhost:3000").replace(/\/$/, "")}${path}`;
 
 const clip = (text: string) => (text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}...` : text);
-
-async function findEvent(ctx: MutationCtx, key: string) {
-  return await ctx.db
-    .query("automationEvents")
-    .withIndex("by_key", (q) => q.eq("key", key))
-    .unique();
-}
 
 // ---------------------------------------------------------------------------
 // Delivery to n8n.
@@ -88,11 +81,12 @@ export const deliver = internalAction({
     if (!payload) return; // already claimed, sent or given up
 
     let error: string | null = null;
+    let outcomeUnknown = false;
     if (!payload.recipientEmail) {
       error = "Recipient has no email address";
     } else {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 15_000);
+      const timeout = setTimeout(() => controller.abort(), DELIVERY_TIMEOUT_MS);
       try {
         const token = await signForN8n(
           { purpose: "request.notify", ...payload },
@@ -107,20 +101,38 @@ export const deliver = internalAction({
         if (!res.ok) error = `n8n responded ${res.status}`;
       } catch (err) {
         error = err instanceof Error ? err.message : String(err);
+        // We gave up waiting. n8n may still be sending, or may already have sent.
+        outcomeUnknown = controller.signal.aborted;
       } finally {
         clearTimeout(timeout);
       }
     }
-    if (error) await ctx.runMutation(internal.automation.recordDeliveryFailure, { eventId, error });
+    if (error) {
+      await ctx.runMutation(internal.automation.recordDeliveryFailure, { eventId, error, outcomeUnknown });
+    }
   },
 });
 
-/** Schedules a retry with backoff, or gives up after MAX_DELIVERY_ATTEMPTS. */
+/**
+ * Schedules a retry with backoff, or gives up after MAX_DELIVERY_ATTEMPTS.
+ *
+ * If we timed out after n8n had already claimed the event, the email may have
+ * gone out. Re-queueing would risk a duplicate, so the event stays claimed:
+ * n8n reports "sent" when it finishes, and if it never does, the hourly
+ * cleanup marks it failed for an admin to retry. A duplicate email is worse
+ * than a late one.
+ */
 export const recordDeliveryFailure = internalMutation({
-  args: { eventId: v.id("automationEvents"), error: v.string() },
-  handler: async (ctx, { eventId, error }) => {
+  args: { eventId: v.id("automationEvents"), error: v.string(), outcomeUnknown: v.optional(v.boolean()) },
+  handler: async (ctx, { eventId, error, outcomeUnknown }) => {
     const event = await ctx.db.get("automationEvents", eventId);
     if (!event || event.status === "sent" || event.status === "failed") return;
+    if (outcomeUnknown && event.status === "claimed") {
+      await ctx.db.patch("automationEvents", eventId, {
+        lastError: clip(`Timed out waiting for n8n, result unknown: ${error}`),
+      });
+      return;
+    }
     const attempts = event.attempts + 1;
     if (attempts >= MAX_DELIVERY_ATTEMPTS) {
       await ctx.db.patch("automationEvents", eventId, {
@@ -161,7 +173,7 @@ export const consumeTokenId = internalMutation({
 export const claimEvent = internalMutation({
   args: { key: v.string() },
   handler: async (ctx, { key }) => {
-    const event = await findEvent(ctx, key);
+    const event = await findEventByKey(ctx, key);
     if (!event || event.kind !== "request_notification") return { claimed: false, reason: "not_found" };
     if (event.status !== "queued") return { claimed: false, reason: event.status };
     await ctx.db.patch("automationEvents", event._id, { status: "claimed", claimedAt: Date.now() });
@@ -179,11 +191,7 @@ export const listOverdue = internalQuery({
       .take(200);
     const due = [];
     for (const loan of loans) {
-      const key = `reminder:${loan._id}:${today}`;
-      const event = await ctx.db
-        .query("automationEvents")
-        .withIndex("by_key", (q) => q.eq("key", key))
-        .unique();
+      const event = await findEventByKey(ctx, `reminder:${loan._id}:${today}`);
       if (event && (event.status === "claimed" || event.status === "sent")) continue;
       const [borrower, tool, lender] = await Promise.all([
         ctx.db.get("users", loan.borrowerId),
@@ -220,7 +228,7 @@ export const claimReminder = internalMutation({
     if (loan.status !== "active" || loan.dueDate >= date) return { claimed: false, reason: "not_overdue" };
 
     const key = `reminder:${loan._id}:${date}`;
-    const event = await findEvent(ctx, key);
+    const event = await findEventByKey(ctx, key);
     const now = Date.now();
     if (!event) {
       await ctx.db.insert("automationEvents", {
@@ -258,7 +266,7 @@ export const completeEvent = internalMutation({
     error: v.optional(v.string()),
   },
   handler: async (ctx, { key, outcome, error }) => {
-    const event = await findEvent(ctx, key);
+    const event = await findEventByKey(ctx, key);
     if (!event) return { ok: false, reason: "not_found" };
     if (event.status === "sent") return { ok: true, reason: "already_sent" };
     const now = Date.now();
@@ -350,5 +358,30 @@ export const adminOverview = adminQuery({
         at: f._creationTime,
       })),
     };
+  },
+});
+
+/**
+ * Admin re-queues a request notification that gave up, after fixing whatever
+ * broke (n8n down, bad credential). It gets a fresh set of attempts.
+ * Overdue reminders are not retried here: n8n drives them, and the next daily
+ * run claims a failed reminder again on its own.
+ */
+export const adminRetry = adminMutation({
+  args: { eventId: v.id("automationEvents") },
+  handler: async (ctx, { eventId }) => {
+    const event = await ctx.db.get("automationEvents", eventId);
+    if (!event) fail("NOT_FOUND");
+    if (event.kind !== "request_notification") {
+      fail("INVALID_INPUT", "Reminders are retried by the next daily run");
+    }
+    if (event.status !== "failed") fail("CONFLICT", `This notification is ${event.status}`);
+    await ctx.db.patch("automationEvents", eventId, {
+      status: "queued",
+      attempts: 0,
+      failedAt: undefined,
+      lastError: undefined, // so any error shown afterwards is from this retry
+    });
+    await ctx.scheduler.runAfter(0, internal.automation.deliver, { eventId });
   },
 });

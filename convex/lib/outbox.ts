@@ -1,6 +1,14 @@
-import type { MutationCtx } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internal } from "../_generated/api";
+
+/** The automation event with this idempotency key, if any. */
+export async function findEventByKey(ctx: QueryCtx | MutationCtx, key: string) {
+  return await ctx.db
+    .query("automationEvents")
+    .withIndex("by_key", (q) => q.eq("key", key))
+    .unique();
+}
 
 /**
  * Queues a notification about a request's new status (transactional outbox).
@@ -14,11 +22,7 @@ export async function enqueueRequestNotification(
   recipientId: Id<"users">,
 ) {
   const key = `request:${requestId}:${requestStatus}`;
-  const existing = await ctx.db
-    .query("automationEvents")
-    .withIndex("by_key", (q) => q.eq("key", key))
-    .unique();
-  if (existing) return; // already queued for this change
+  if (await findEventByKey(ctx, key)) return; // already queued for this change
   const eventId = await ctx.db.insert("automationEvents", {
     kind: "request_notification",
     key,
