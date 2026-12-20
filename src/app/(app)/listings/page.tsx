@@ -23,6 +23,7 @@ import {
   type ToolCategory,
   type ToolCondition,
 } from "@/lib/labels";
+import { SignedInOnly } from "@/components/SignedInOnly";
 
 type ToolInput = { name: string; category: ToolCategory; condition: ToolCondition; description: string };
 type Listing = Pick<Doc<"tools">, "_id" | "name" | "category" | "condition" | "description"> & { onLoan: boolean };
@@ -30,19 +31,27 @@ type Listing = Pick<Doc<"tools">, "_id" | "name" | "category" | "condition" | "d
 const EMPTY: ToolInput = { name: "", category: "power_tools", condition: "good", description: "" };
 
 export default function ListingsPage() {
+  return (
+    <SignedInOnly>
+      <ListingsView />
+    </SignedInOnly>
+  );
+}
+
+function ListingsView() {
   const listings = useQuery(api.tools.myListings);
   const createTool = useMutation(api.tools.create);
 
   return (
     <>
       <PageTitle title="My listings" subtitle="Tools you lend to the neighborhood." />
-      <section className="mb-8 rounded-lg border border-zinc-200 p-4">
+      <section className="mb-8 rounded-lg border border-zinc-200 dark:border-zinc-800 p-4">
         <h2 className="mb-3 font-medium">List a tool</h2>
         <ToolForm submitLabel="List tool" onSubmit={(input) => createTool(input)} resetOnSuccess />
       </section>
 
       {listings === undefined ? (
-        <p className="text-sm text-zinc-500">Loading...</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">Loading...</p>
       ) : listings.length === 0 ? (
         <EmptyState>You haven&apos;t listed any tools yet.</EmptyState>
       ) : (
@@ -65,7 +74,7 @@ function ListingRow({ tool }: { tool: Listing }) {
 
   if (editing) {
     return (
-      <li className="rounded-lg border border-zinc-200 p-4">
+      <li className="rounded-lg border border-zinc-200 dark:border-zinc-800 p-4">
         <ToolForm
           initial={tool}
           submitLabel="Save"
@@ -90,17 +99,17 @@ function ListingRow({ tool }: { tool: Listing }) {
   }
 
   return (
-    <li className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-4">
+    <li className="flex flex-col gap-2 rounded-lg border border-zinc-200 dark:border-zinc-800 p-4">
       <div className="flex items-start justify-between gap-2">
         <div>
           <h3 className="font-medium">{tool.name}</h3>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
             {CATEGORY_LABELS[tool.category]} · {CONDITION_LABELS[tool.condition]} condition
           </p>
         </div>
         {tool.onLoan ? <Badge tone="amber">On loan</Badge> : <Badge tone="green">Available</Badge>}
       </div>
-      {tool.description && <p className="text-sm text-zinc-700">{tool.description}</p>}
+      {tool.description && <p className="text-sm text-zinc-700 dark:text-zinc-300">{tool.description}</p>}
       <ErrorText message={error} />
       <div className="flex gap-2">
         <button className={secondaryButtonClass} onClick={() => setEditing(true)}>

@@ -3,7 +3,7 @@ import { ConvexError } from "convex/values";
 // Every expected failure is a ConvexError with a stable code the UI can rely
 // on, plus a human-readable message. Unexpected errors stay plain Errors and
 // reach the client only as a generic "Server Error".
-export type ErrorCode =
+type ErrorCode =
   | "UNAUTHENTICATED"
   | "USER_NOT_REGISTERED"
   | "FORBIDDEN"

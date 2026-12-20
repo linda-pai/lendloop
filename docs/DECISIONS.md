@@ -106,3 +106,40 @@ the cost we accepted. Newest at the bottom.
 - **What the wrappers cannot do:** Whether the caller may act on a specific
   tool, request or loan depends on the arguments. Those checks stay explicit
   in each function (`assertToolOwner`, `assertRequestParty`, `assertLoanParty`).
+
+## 011. Signed n8n integration: claim before send, never guess
+
+- **Signing:** Both directions use HS256 JWTs (HMAC-SHA256 with a shared
+  secret), one secret per direction. The claims are the message, so the
+  signature covers every field. n8n's Webhook node verifies incoming tokens
+  before any workflow node runs; Convex verifies issuer, audience, age (five
+  minutes), the `purpose` claim per route, and a single-use `jti`.
+- **Outbox:** A request mutation writes its notification row in the same
+  transaction as the status change, then schedules delivery.
+- **Claim before send:** n8n claims an event from Convex before emailing. Only
+  the first claim wins, so retries and replays cannot send twice.
+- **Unknown outcome:** If Convex times out after n8n has claimed an event, the
+  email may already be out. The event stays claimed instead of being
+  re-queued; n8n reports "sent" when done, or the hourly cleanup marks it
+  failed for an admin to retry. A duplicate email is worse than a late one.
+- **Bounded retries:** Convex retries delivery five times with backoff, then
+  marks the event failed. The admin page shows failures, the error workflow's
+  reports, and a Retry button.
+- **Accepted gap:** An admin retry after an unknown outcome can still send a
+  second email. That is a deliberate human decision, made with the error in view.
+
+## 012. Retries are visible and can be run on demand
+
+- **Problem:** An event showing "Queued, 4 attempts" did not say whether the
+  system was still retrying or stuck. The answer was only in the Convex
+  dashboard.
+- **Decision:** Each event records when delivery was last tried and when it
+  runs next. The admin page shows both and refreshes them every 30 seconds.
+  Queued notifications get "Retry now" next to the existing Retry for failed
+  ones.
+- **One retry chain per event:** The event stores its pending delivery job. A
+  manual retry cancels that job before scheduling a new one, so attempts are
+  not counted twice and backoff does not fork.
+- **Why "Retry now" cannot double-send:** If an attempt is already in flight,
+  both reach n8n, and the claim lets only the first one send. The security
+  check script proves a replayed notification sends nothing.

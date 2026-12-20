@@ -1,0 +1,509 @@
+{
+  "name": "LendLoop: overdue reminders",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "465eac1f-233b-44b6-95ba-5d889425a0e2",
+      "name": "Every day at 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6a97c66e-4f6f-48d9-9050-21ade0e0c5b3",
+              "name": "convexUrl",
+              "value": "http://host.docker.internal:3211",
+              "type": "string"
+            },
+            {
+              "id": "3fff1f31-65bd-415f-816f-8a9c91c36c18",
+              "name": "fromEmail",
+              "value": "LendLoop <no-reply@lendloop.example>",
+              "type": "string"
+            },
+            {
+              "id": "9bf9b3e2-c4bc-44f1-a09b-362c731cd46f",
+              "name": "adminEmail",
+              "value": "admin@lendloop.example",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "07b1c143-4d6f-4ae6-8531-3c8d48ab15fe",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "useJson": true,
+        "claimsJson": "={{ JSON.stringify({ purpose: 'overdue.list', today: $now.setZone('Asia/Taipei').toFormat('yyyy-MM-dd'), iss: 'lendloop-n8n', aud: 'lendloop-convex', jti: $execution.id + '-' + $itemIndex + '-' + Math.random().toString(36).slice(2), exp: Math.floor(Date.now() / 1000) + 300 }) }}",
+        "options": {
+          "algorithm": "HS256"
+        }
+      },
+      "id": "59206a98-b23b-4251-a653-d63555382743",
+      "name": "Sign list request",
+      "type": "n8n-nodes-base.jwt",
+      "typeVersion": 1,
+      "position": [
+        448,
+        208
+      ],
+      "credentials": {
+        "jwtAuth": {
+          "id": "97HkRIcVauVLSppe",
+          "name": "LendLoop inbound (n8n to Convex)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.convexUrl }}/automation/overdue-loans",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.token }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "b5a0ed6a-6f58-4fed-97a5-deaa9f10b73b",
+      "name": "Fetch overdue loans",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        656,
+        208
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "loans",
+        "options": {}
+      },
+      "id": "6fefc647-174c-4514-baba-d4eef6f9eca0",
+      "name": "Split out loans",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        880,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "useJson": true,
+        "claimsJson": "={{ JSON.stringify({ purpose: 'reminder.claim', loanId: $json.loanId, date: $json.date, iss: 'lendloop-n8n', aud: 'lendloop-convex', jti: $execution.id + '-' + $itemIndex + '-' + Math.random().toString(36).slice(2), exp: Math.floor(Date.now() / 1000) + 300 }) }}",
+        "options": {
+          "algorithm": "HS256"
+        }
+      },
+      "id": "8cefb357-b6fc-4f8d-9d0a-5c6280abab86",
+      "name": "Sign claim",
+      "type": "n8n-nodes-base.jwt",
+      "typeVersion": 1,
+      "position": [
+        1104,
+        208
+      ],
+      "credentials": {
+        "jwtAuth": {
+          "id": "97HkRIcVauVLSppe",
+          "name": "LendLoop inbound (n8n to Convex)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.convexUrl }}/automation/reminders/claim",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.token }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "a1bdb578-f9d7-4ee7-a53e-d1d93839d139",
+      "name": "Claim reminder in Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1328,
+        208
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "8de4c64a-ad01-4aa2-81a7-6eeadfb8dd1c",
+              "leftValue": "={{ $json.claimed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "47030663-61fd-4300-8812-b05875019bd3",
+      "name": "Claimed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1536,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.fromEmail }}",
+        "toEmail": "={{ $('Split out loans').item.json.borrowerEmail }}",
+        "subject": "={{ 'Reminder: please return the ' + $('Split out loans').item.json.toolName }}",
+        "emailFormat": "text",
+        "text": "={{ 'Hi ' + $('Split out loans').item.json.borrowerName + ',\\n\\nThe ' + $('Split out loans').item.json.toolName + ' you borrowed from ' + $('Split out loans').item.json.lenderName + ' was due back on ' + $('Split out loans').item.json.dueDate + ' (' + $('Split out loans').item.json.daysOverdue + ' day' + ($('Split out loans').item.json.daysOverdue === 1 ? '' : 's') + ' ago). Please return it, or reach out to them if you need more time.\\n\\nOpen LendLoop: ' + $('Split out loans').item.json.actionUrl + '\\n\\nLendLoop' }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "6a381a44-be60-412f-9c30-fc038c84df84",
+      "name": "Send reminder",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1760,
+        96
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "webhookId": "825a257e-98c6-4239-80f3-5ac6bae64e70",
+      "credentials": {
+        "smtp": {
+          "id": "1AUXURFFKrcfwj8Z",
+          "name": "Mailpit (local)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "useJson": true,
+        "claimsJson": "={{ JSON.stringify({ purpose: 'event.complete', eventKey: $('Claim reminder in Convex').item.json.key, outcome: 'sent', iss: 'lendloop-n8n', aud: 'lendloop-convex', jti: $execution.id + '-' + $itemIndex + '-' + Math.random().toString(36).slice(2), exp: Math.floor(Date.now() / 1000) + 300 }) }}",
+        "options": {
+          "algorithm": "HS256"
+        }
+      },
+      "id": "494c088f-9356-4e94-88e5-458d82016e59",
+      "name": "Sign sent",
+      "type": "n8n-nodes-base.jwt",
+      "typeVersion": 1,
+      "position": [
+        1984,
+        0
+      ],
+      "credentials": {
+        "jwtAuth": {
+          "id": "97HkRIcVauVLSppe",
+          "name": "LendLoop inbound (n8n to Convex)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.convexUrl }}/automation/events/complete",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.token }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "e0230de8-5167-4194-ae3d-54380742712c",
+      "name": "Report sent to Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2208,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "useJson": true,
+        "claimsJson": "={{ JSON.stringify({ purpose: 'event.complete', eventKey: $('Claim reminder in Convex').item.json.key, outcome: 'failed', error: String(($json.error && $json.error.message) || 'Email failed').slice(0, 300), iss: 'lendloop-n8n', aud: 'lendloop-convex', jti: $execution.id + '-' + $itemIndex + '-' + Math.random().toString(36).slice(2), exp: Math.floor(Date.now() / 1000) + 300 }) }}",
+        "options": {
+          "algorithm": "HS256"
+        }
+      },
+      "id": "54dbc25a-7236-41fe-8be6-f609c13c1706",
+      "name": "Sign failed",
+      "type": "n8n-nodes-base.jwt",
+      "typeVersion": 1,
+      "position": [
+        1984,
+        224
+      ],
+      "credentials": {
+        "jwtAuth": {
+          "id": "97HkRIcVauVLSppe",
+          "name": "LendLoop inbound (n8n to Convex)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.convexUrl }}/automation/events/complete",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.token }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "fee79f5c-68c5-48ed-8322-548ee58e333c",
+      "name": "Report failure to Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2208,
+        224
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {},
+      "id": "676457f5-e2a3-4665-b3fa-b4c814b9dacd",
+      "name": "Skip (already reminded today)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1760,
+        336
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every day at 09:00": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Sign list request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign list request": {
+      "main": [
+        [
+          {
+            "node": "Fetch overdue loans",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch overdue loans": {
+      "main": [
+        [
+          {
+            "node": "Split out loans",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split out loans": {
+      "main": [
+        [
+          {
+            "node": "Sign claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign claim": {
+      "main": [
+        [
+          {
+            "node": "Claim reminder in Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim reminder in Convex": {
+      "main": [
+        [
+          {
+            "node": "Claimed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claimed?": {
+      "main": [
+        [
+          {
+            "node": "Send reminder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Skip (already reminded today)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send reminder": {
+      "main": [
+        [
+          {
+            "node": "Sign sent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sign failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign sent": {
+      "main": [
+        [
+          {
+            "node": "Report sent to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign failed": {
+      "main": [
+        [
+          {
+            "node": "Report failure to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "ostqdy6rUQlNm12v",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "3ec6c4f3-9b24-441d-8d9c-691a4bb58ab4",
+  "nodeGroups": [],
+  "id": "2bRgi2fjvOmYAqwQ",
+  "tags": []
+}

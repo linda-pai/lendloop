@@ -33,6 +33,20 @@ export const requestStatus = v.union(
 
 export const loanStatus = v.union(v.literal("active"), v.literal("returned"));
 
+export const automationKind = v.union(
+  v.literal("request_notification"),
+  v.literal("overdue_reminder"),
+);
+
+// queued: waiting for Convex to deliver to n8n (request notifications only)
+// claimed: n8n took it and is sending; sent: done; failed: gave up, visible to admins
+export const automationStatus = v.union(
+  v.literal("queued"),
+  v.literal("claimed"),
+  v.literal("sent"),
+  v.literal("failed"),
+);
+
 // Calendar dates as "YYYY-MM-DD". Lending works in whole days, and plain date
 // strings avoid timezone drift and compare correctly as strings.
 export const isoDate = v.string();

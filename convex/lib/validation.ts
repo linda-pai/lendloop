@@ -1,6 +1,6 @@
 import { fail } from "./errors";
 
-export const MAX_LOAN_DAYS = 30;
+const MAX_LOAN_DAYS = 30;
 
 /** Trims input and enforces length limits. Server-side, so the UI can't skip it. */
 export function cleanText(
@@ -57,4 +57,10 @@ export function validateLoanRange(startDate: string, endDate: string, nowMs: num
   if (endDate > addDays(startDate, MAX_LOAN_DAYS - 1)) {
     fail("INVALID_INPUT", `A loan can last at most ${MAX_LOAN_DAYS} days`);
   }
+}
+
+/** Whether a client-supplied "today" is within a day of the server's UTC date. */
+export function isPlausibleToday(today: string, nowMs: number): boolean {
+  const utc = utcDateString(nowMs);
+  return today >= addDays(utc, -1) && today <= addDays(utc, 1);
 }

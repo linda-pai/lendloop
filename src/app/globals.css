@@ -12,6 +12,12 @@
   --font-mono: var(--font-geist-mono);
 }
 
+/* Follows the system setting. Every component pairs its light classes with
+   dark: variants, so both themes stay readable. */
+:root {
+  color-scheme: light dark;
+}
+
 @media (prefers-color-scheme: dark) {
   :root {
     --background: #0a0a0a;

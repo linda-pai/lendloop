@@ -21,7 +21,7 @@ export function RequestList({
   viewer: "borrower" | "owner";
   empty: string;
 }) {
-  if (rows === undefined) return <p className="text-sm text-zinc-500">Loading...</p>;
+  if (rows === undefined) return <p className="text-sm text-zinc-500 dark:text-zinc-400">Loading...</p>;
   if (rows.length === 0) return <EmptyState>{empty}</EmptyState>;
   return (
     <ul className="flex flex-col gap-3">
@@ -56,13 +56,13 @@ function RequestItem({ row, viewer }: { row: RequestRow; viewer: "borrower" | "o
   const activeLoan = row.loan?.status === "active" ? row.loan : null;
 
   return (
-    <li className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-4">
+    <li className="flex flex-col gap-2 rounded-lg border border-zinc-200 dark:border-zinc-800 p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="font-medium">
-            {row.toolName} {row.toolDeleted && <span className="text-xs text-zinc-500">(no longer listed)</span>}
+            {row.toolName} {row.toolDeleted && <span className="text-xs text-zinc-500 dark:text-zinc-400">(no longer listed)</span>}
           </h3>
-          <p className="text-sm text-zinc-600">
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
             {viewer === "borrower" ? `Lender: ${row.otherPartyName}` : `Requested by ${row.otherPartyName}`}
             {" · "}
             {formatRange(row.startDate, row.endDate)}

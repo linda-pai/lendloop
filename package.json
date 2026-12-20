@@ -2,8 +2,20 @@
   "name": "lendloop",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
-    "dev": "next dev",
+    "dev": "npm-run-all --parallel --print-label dev:backend dev:frontend",
+    "predev": "convex dev --until-success",
+    "dev:frontend": "next dev --hostname localhost",
+    "dev:backend": "convex dev",
+    "n8n:up": "docker compose -f n8n/docker-compose.yml up -d",
+    "n8n:down": "docker compose -f n8n/docker-compose.yml stop",
+    "n8n:logs": "docker compose -f n8n/docker-compose.yml logs --tail 50 -f n8n",
+    "seed": "convex run seed:run",
+    "test": "vitest run",
+    "test:security": "node scripts/security-check.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"
@@ -12,18 +24,24 @@
     "@clerk/nextjs": "^7.15.2",
     "convex": "^1.52.0",
     "convex-helpers": "^0.1.140",
+    "jose": "^6.3.1",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@edge-runtime/vm": "^5.0.0",
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
+    "@types/node": "^22.20.8",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "convex-test": "^0.0.76",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "npm-run-all2": "^9.1.0",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
   }
 }

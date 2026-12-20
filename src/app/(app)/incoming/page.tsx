@@ -4,8 +4,17 @@ import { useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import { PageTitle } from "@/components/ui";
 import { RequestList } from "@/components/RequestList";
+import { SignedInOnly } from "@/components/SignedInOnly";
 
 export default function IncomingRequestsPage() {
+  return (
+    <SignedInOnly>
+      <IncomingRequestsView />
+    </SignedInOnly>
+  );
+}
+
+function IncomingRequestsView() {
   const rows = useQuery(api.requests.listIncoming);
   return (
     <>

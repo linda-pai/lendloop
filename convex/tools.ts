@@ -5,6 +5,7 @@ import { assertToolOwner } from "./lib/auth";
 import { isOnLoan } from "./lib/availability";
 import { fail } from "./lib/errors";
 import { adminMutation, publicQuery, userMutation, userQuery } from "./lib/functions";
+import { enqueueRequestNotification } from "./lib/outbox";
 import { cleanText } from "./lib/validation";
 import { toolCategory, toolCondition } from "./lib/validators";
 
@@ -47,7 +48,13 @@ export const list = userQuery({
     const tools = await activeTools(ctx, category);
     return await Promise.all(
       tools.map(async (tool) => {
-        const owner = await ctx.db.get("users", tool.ownerId);
+        const [owner, pending] = await Promise.all([
+          ctx.db.get("users", tool.ownerId),
+          ctx.db
+            .query("borrowRequests")
+            .withIndex("by_tool_and_status", (q) => q.eq("toolId", tool._id).eq("status", "pending"))
+            .take(100),
+        ]);
         return {
           _id: tool._id,
           name: tool.name,
@@ -60,6 +67,8 @@ export const list = userQuery({
             isTrustedLender: owner?.isTrustedLender ?? false,
           },
           isMine: tool.ownerId === ctx.user._id,
+          // Lets the UI say "already requested" up front instead of after submit.
+          requestedByMe: pending.some((r) => r.borrowerId === ctx.user._id),
           onLoan: await isOnLoan(ctx, tool._id),
         };
       }),
@@ -139,6 +148,8 @@ async function softDeleteTool(ctx: MutationCtx, toolId: Id<"tools">, byUserId: I
     .take(100);
   for (const request of pending) {
     await ctx.db.patch("borrowRequests", request._id, { status: "cancelled", decidedAt: now });
+    // The borrower should hear that their request can no longer go ahead.
+    await enqueueRequestNotification(ctx, request._id, "cancelled", request.borrowerId);
   }
 }
 

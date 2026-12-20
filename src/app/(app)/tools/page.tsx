@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
@@ -16,8 +17,17 @@ import {
 import { addDaysLocal, localToday } from "@/lib/dates";
 import { errorMessage } from "@/lib/errors";
 import { CATEGORIES, CATEGORY_LABELS, CONDITION_LABELS, type ToolCategory } from "@/lib/labels";
+import { SignedInOnly } from "@/components/SignedInOnly";
 
 export default function ToolsPage() {
+  return (
+    <SignedInOnly>
+      <ToolsView />
+    </SignedInOnly>
+  );
+}
+
+function ToolsView() {
   const [category, setCategory] = useState<ToolCategory | "">("");
   const tools = useQuery(api.tools.list, category ? { category } : {});
 
@@ -41,26 +51,36 @@ export default function ToolsPage() {
       </label>
 
       {tools === undefined ? (
-        <p className="text-sm text-zinc-500">Loading...</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">Loading...</p>
       ) : tools.length === 0 ? (
         <EmptyState>No tools in this category yet.</EmptyState>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2">
           {tools.map((tool) => (
-            <li key={tool._id} className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-4">
+            <li key={tool._id} className="flex flex-col gap-2 rounded-lg border border-zinc-200 dark:border-zinc-800 p-4">
               <div className="flex items-start justify-between gap-2">
                 <h2 className="font-medium">{tool.name}</h2>
                 {tool.onLoan ? <Badge tone="amber">On loan</Badge> : <Badge tone="green">Available</Badge>}
               </div>
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
                 {CATEGORY_LABELS[tool.category]} · {CONDITION_LABELS[tool.condition]} condition
               </p>
-              {tool.description && <p className="text-sm text-zinc-700">{tool.description}</p>}
-              <p className="text-sm text-zinc-600">
+              {tool.description && <p className="text-sm text-zinc-700 dark:text-zinc-300">{tool.description}</p>}
+              <p className="text-sm text-zinc-600 dark:text-zinc-400">
                 Lent by {tool.isMine ? "you" : tool.owner.name}{" "}
                 {tool.owner.isTrustedLender && <Badge tone="blue">Trusted Lender</Badge>}
               </p>
-              {!tool.isMine && <RequestForm toolId={tool._id} />}
+              {!tool.isMine &&
+                (tool.requestedByMe ? (
+                  <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                    You&apos;ve requested this tool.{" "}
+                    <Link href="/requests" className="underline">
+                      See My requests
+                    </Link>
+                  </p>
+                ) : (
+                  <RequestForm toolId={tool._id} />
+                ))}
             </li>
           ))}
         </ul>
@@ -78,7 +98,7 @@ function RequestForm({ toolId }: { toolId: Id<"tools"> }) {
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  if (sent) return <p className="text-sm text-green-700">Request sent. Track it under My requests.</p>;
+  if (sent) return <p className="text-sm text-green-700 dark:text-green-400">Request sent. Track it under My requests.</p>;
   if (!open) {
     return (
       <button className={`${secondaryButtonClass} self-start`} onClick={() => setOpen(true)}>
@@ -102,7 +122,7 @@ function RequestForm({ toolId }: { toolId: Id<"tools"> }) {
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-2 rounded-md bg-zinc-50 p-3">
+    <form onSubmit={submit} className="flex flex-col gap-2 rounded-md bg-zinc-50 dark:bg-zinc-900 p-3">
       <div className="flex gap-2">
         <label className="flex-1 text-xs">
           From
