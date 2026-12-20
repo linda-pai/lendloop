@@ -275,6 +275,23 @@ describe("data minimization", () => {
     expect(JSON.stringify(payload)).not.toContain("bob@example.com");
   });
 
+  test("both sides see which emails went out, without addresses or errors", async () => {
+    const { t, as, requestId } = await withActiveLoan();
+    await t.run(async (ctx) => {
+      const event = await ctx.db
+        .query("automationEvents")
+        .withIndex("by_key", (q) => q.eq("key", `request:${requestId}:approved`))
+        .unique();
+      await ctx.db.patch("automationEvents", event!._id, { status: "failed", lastError: "SMTP 550 bob@example.com" });
+    });
+    const [borrowerView] = await as("Bob").query(api.requests.listMine, {});
+    const [ownerView] = await as("Alice").query(api.requests.listIncoming, {});
+    const approval = (rows: typeof borrowerView.activity) => rows.find((a) => a.requestStatus === "approved")!;
+    expect(approval(borrowerView.activity)).toMatchObject({ state: "failed", toViewer: true });
+    expect(approval(ownerView.activity)).toMatchObject({ state: "failed", toViewer: false });
+    expect(JSON.stringify([borrowerView, ownerView])).not.toMatch(/SMTP|@example\.com/);
+  });
+
   test("other users' email addresses never appear in what a user can read", async () => {
     const { as } = await withActiveLoan();
     const everything = JSON.stringify([

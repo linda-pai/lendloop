@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import type { QueryCtx } from "./_generated/server";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { assertRequestParty } from "./lib/auth";
 import { hasOverlappingLoan } from "./lib/availability";
 import { fail } from "./lib/errors";
@@ -10,6 +10,48 @@ import { validateLoanRange } from "./lib/validation";
 import { isoDate } from "./lib/validators";
 
 const LIST_LIMIT = 200;
+const REMINDER_HISTORY = 10;
+
+/**
+ * Notifications about one request and its loan, for the two people on it.
+ * What, to whom, whether it went out and when. No addresses and no error
+ * text: delivery details are for admins (automation.adminOverview).
+ */
+async function activityFor(
+  ctx: QueryCtx,
+  request: Doc<"borrowRequests">,
+  loan: Doc<"loans"> | null,
+  viewerId: Id<"users">,
+) {
+  const [notifications, reminders] = await Promise.all([
+    ctx.db
+      .query("automationEvents")
+      .withIndex("by_request", (q) => q.eq("requestId", request._id))
+      .take(10),
+    loan
+      ? ctx.db
+          .query("automationEvents")
+          .withIndex("by_loan", (q) => q.eq("loanId", loan._id))
+          .order("desc")
+          .take(REMINDER_HISTORY)
+      : [],
+  ]);
+  return [...notifications, ...reminders]
+    .map((event) => ({
+      _id: event._id,
+      kind: event.kind,
+      requestStatus: event.requestStatus ?? null,
+      toViewer: event.recipientId === viewerId,
+      state:
+        event.status === "sent"
+          ? ("sent" as const)
+          : event.status === "failed"
+            ? ("failed" as const)
+            : ("sending" as const),
+      at: event.sentAt ?? event.failedAt ?? event.lastAttemptAt ?? event._creationTime,
+    }))
+    .sort((a, b) => b.at - a.at);
+}
 
 /** Shapes a request for one side of it. Names only, never emails. */
 async function describe(ctx: QueryCtx, request: Doc<"borrowRequests">, viewer: "borrower" | "owner") {
@@ -32,6 +74,7 @@ async function describe(ctx: QueryCtx, request: Doc<"borrowRequests">, viewer: "
     loan: loan
       ? { _id: loan._id, status: loan.status, dueDate: loan.dueDate, returnedAt: loan.returnedAt ?? null }
       : null,
+    activity: await activityFor(ctx, request, loan, viewer === "borrower" ? request.borrowerId : request.ownerId),
   };
 }
 
