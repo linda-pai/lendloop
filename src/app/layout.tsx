@@ -4,6 +4,23 @@ import { ClerkProvider } from "@clerk/nextjs";
 import { ConvexClientProvider } from "@/components/ConvexClientProvider";
 import "./globals.css";
 
+// Clerk's components read the same CSS variables as the app (globals.css), so
+// the sign-in modal and user menu switch with the system theme. No JavaScript
+// theme detection, so no flash of the wrong theme.
+const clerkAppearance = {
+  variables: {
+    colorBackground: "var(--surface)",
+    colorForeground: "var(--foreground)",
+    colorMutedForeground: "var(--muted-foreground)",
+    colorNeutral: "var(--foreground)",
+    colorBorder: "var(--border)",
+    colorInput: "var(--surface)",
+    colorInputForeground: "var(--foreground)",
+    colorPrimary: "var(--primary)",
+    colorPrimaryForeground: "var(--primary-foreground)",
+  },
+};
+
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
@@ -27,7 +44,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         {/* Clerk must wrap Convex so Convex can read the Clerk session */}
-        <ClerkProvider>
+        <ClerkProvider appearance={clerkAppearance}>
           <ConvexClientProvider>{children}</ConvexClientProvider>
         </ClerkProvider>
       </body>
