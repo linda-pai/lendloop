@@ -7,8 +7,9 @@ import Link from "next/link";
 import { SignInButton } from "@clerk/nextjs";
 import { useConvexAuth, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
-import { buttonClass, EmptyState, inputClass } from "@/components/ui";
-import { CATEGORIES, CATEGORY_LABELS, type ToolCategory } from "@/lib/labels";
+import { buttonClass, EmptyState } from "@/components/ui";
+import { CategoryFilter } from "@/components/CategoryFilter";
+import { CATEGORY_LABELS, type ToolCategory } from "@/lib/labels";
 
 export default function Home() {
   const { isAuthenticated, isLoading } = useConvexAuth();
@@ -27,30 +28,16 @@ export default function Home() {
             Open LendLoop
           </Link>
         ) : (
-          <SignInButton mode="modal">
+          <SignInButton mode="modal" forceRedirectUrl="/tools" signUpForceRedirectUrl="/tools">
             <button className={buttonClass}>Sign in to lend or borrow</button>
           </SignInButton>
         )}
       </header>
 
       <section>
-        <div className="mb-4 flex items-center justify-between gap-4">
-          <h2 className="text-lg font-medium">Tools available in the neighborhood</h2>
-          <label className="flex items-center gap-2 text-sm">
-            <span className="sr-only">Category</span>
-            <select
-              className={inputClass}
-              value={category}
-              onChange={(e) => setCategory(e.target.value as ToolCategory | "")}
-            >
-              <option value="">All categories</option>
-              {CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {CATEGORY_LABELS[c]}
-                </option>
-              ))}
-            </select>
-          </label>
+        <h2 className="mb-3 text-lg font-medium">Tools available in the neighborhood</h2>
+        <div className="mb-4">
+          <CategoryFilter value={category} onChange={setCategory} />
         </div>
 
         {tools === undefined ? (

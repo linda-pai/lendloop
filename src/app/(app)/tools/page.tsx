@@ -16,8 +16,9 @@ import {
 } from "@/components/ui";
 import { addDaysLocal, formatRange, localToday } from "@/lib/dates";
 import { errorMessage } from "@/lib/errors";
-import { CATEGORIES, CATEGORY_LABELS, CONDITION_LABELS, type ToolCategory } from "@/lib/labels";
+import { CATEGORY_LABELS, CONDITION_LABELS, type ToolCategory } from "@/lib/labels";
 import { SignedInOnly } from "@/components/SignedInOnly";
+import { CategoryFilter } from "@/components/CategoryFilter";
 import { AvailabilityBadge } from "@/components/AvailabilityBadge";
 import { conflictWith, firstFreeRange, type Booking } from "@/lib/availability";
 
@@ -36,21 +37,9 @@ function ToolsView() {
   return (
     <>
       <PageTitle title="All tools" subtitle="Everything your neighbors are lending." />
-      <label className="mb-4 flex max-w-xs items-center gap-2 text-sm">
-        Category
-        <select
-          className={inputClass}
-          value={category}
-          onChange={(e) => setCategory(e.target.value as ToolCategory | "")}
-        >
-          <option value="">All</option>
-          {CATEGORIES.map((c) => (
-            <option key={c} value={c}>
-              {CATEGORY_LABELS[c]}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="mb-6">
+        <CategoryFilter value={category} onChange={setCategory} />
+      </div>
 
       {tools === undefined ? (
         <p className="text-sm text-zinc-500 dark:text-zinc-400">Loading...</p>
