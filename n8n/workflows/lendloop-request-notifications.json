@@ -1,0 +1,444 @@
+{
+  "name": "LendLoop: request notifications",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop-request-event",
+        "authentication": "jwtAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "ce77ffa8-472c-4476-9848-d9f84d24dbb6",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "credentials": {
+        "jwtAuth": {
+          "id": "lendloopOutboundJwt",
+          "name": "LendLoop outbound (Convex to n8n)"
+        }
+      },
+      "webhookId": "e8c6da14-a1d9-4886-a189-c416a60d5b83"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "13f2aac5-a205-41f0-a748-6ef03045b26a",
+              "name": "convexUrl",
+              "value": "http://host.docker.internal:3211",
+              "type": "string"
+            },
+            {
+              "id": "5e5c530b-3af7-4ee2-a235-e39bceab3505",
+              "name": "fromEmail",
+              "value": "LendLoop <no-reply@lendloop.example>",
+              "type": "string"
+            },
+            {
+              "id": "bffa50b1-473c-4310-b9ff-0f8aa331c966",
+              "name": "adminEmail",
+              "value": "admin@lendloop.example",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "59ce3842-7a8e-445d-8448-fbcadc5dd21a",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "91b609e0-9fca-4c30-9544-d5cb03b41420",
+              "leftValue": "={{ $('Webhook').first().json.jwtPayload.purpose === 'request.notify' && $('Webhook').first().json.jwtPayload.iss === 'lendloop-convex' && $('Webhook').first().json.jwtPayload.aud === 'lendloop-n8n' && $('Webhook').first().json.jwtPayload.exp * 1000 > Date.now() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b04c133d-ab45-47cc-a8e5-159ff7d0fa96",
+      "name": "Claims valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ error: 'unauthorized' }) }}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "id": "876a113e-6b75-493f-b465-00139a8dae2f",
+      "name": "Reject",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "sign",
+        "useJson": true,
+        "claimsJson": "={{ JSON.stringify({ purpose: 'event.claim', eventKey: $('Webhook').first().json.jwtPayload.eventKey, iss: 'lendloop-n8n', aud: 'lendloop-convex', jti: $execution.id + '-' + $itemIndex + '-' + Math.random().toString(36).slice(2), exp: Math.floor(Date.now() / 1000) + 300 }) }}",
+        "options": {
+          "algorithm": "HS256"
+        }
+      },
+      "id": "852a2626-b16a-4b5c-a1a5-4b21c99f0698",
+      "name": "Sign claim",
+      "type": "n8n-nodes-base.jwt",
+      "typeVersion": 1,
+      "position": [
+        660,
+        200
+      ],
+      "credentials": {
+        "jwtAuth": {
+          "id": "lendloopInboundJwt",
+          "name": "LendLoop inbound (n8n to Convex)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.convexUrl }}/automation/events/claim",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.token }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "11dd56b7-b0f5-444b-9c0a-809713b62109",
+      "name": "Claim event in Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "64c17837-b2bb-426d-b391-f6a9bc23959f",
+              "leftValue": "={{ $json.claimed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7df08160-6cc0-440b-b4ac-f6cfbe000ca7",
+      "name": "Claimed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, skipped: $('Claim event in Convex').first().json.reason }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "f7138b9a-cd31-4042-b9ff-779562d27942",
+      "name": "Already handled",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.fromEmail }}",
+        "toEmail": "={{ $('Webhook').first().json.jwtPayload.recipientEmail }}",
+        "subject": "={{ ({ pending: 'New borrow request for your ' + $('Webhook').first().json.jwtPayload.toolName, approved: 'Approved: you can borrow the ' + $('Webhook').first().json.jwtPayload.toolName, declined: 'Declined: your request for the ' + $('Webhook').first().json.jwtPayload.toolName, cancelled: 'Cancelled: request for the ' + $('Webhook').first().json.jwtPayload.toolName })[$('Webhook').first().json.jwtPayload.requestStatus] }}",
+        "emailFormat": "text",
+        "text": "={{ 'Hi ' + $('Webhook').first().json.jwtPayload.recipientName + ',\\n\\n' + ({ pending: $('Webhook').first().json.jwtPayload.otherPartyName + ' would like to borrow your ' + $('Webhook').first().json.jwtPayload.toolName + ' from ' + $('Webhook').first().json.jwtPayload.startDate + ' to ' + $('Webhook').first().json.jwtPayload.endDate + '. Approve or decline it under Incoming requests.', approved: $('Webhook').first().json.jwtPayload.otherPartyName + ' approved your request to borrow the ' + $('Webhook').first().json.jwtPayload.toolName + ' from ' + $('Webhook').first().json.jwtPayload.startDate + ' to ' + $('Webhook').first().json.jwtPayload.endDate + '.', declined: $('Webhook').first().json.jwtPayload.otherPartyName + ' declined your request to borrow the ' + $('Webhook').first().json.jwtPayload.toolName + '.', cancelled: 'The request to borrow the ' + $('Webhook').first().json.jwtPayload.toolName + ' (' + $('Webhook').first().json.jwtPayload.startDate + ' to ' + $('Webhook').first().json.jwtPayload.endDate + ') was cancelled.' })[$('Webhook').first().json.jwtPayload.requestStatus] + '\\n\\nOpen LendLoop: ' + $('Webhook').first().json.jwtPayload.actionUrl + '\\n\\nLendLoop' }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "6170e86b-6735-4dc0-998c-d8fcbcb04aba",
+      "name": "Send email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1320,
+        100
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "mailpitSmtp",
+          "name": "Mailpit (local)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "operation": "sign",
+        "useJson": true,
+        "claimsJson": "={{ JSON.stringify({ purpose: 'event.complete', eventKey: $('Webhook').first().json.jwtPayload.eventKey + '', outcome: 'sent', iss: 'lendloop-n8n', aud: 'lendloop-convex', jti: $execution.id + '-' + $itemIndex + '-' + Math.random().toString(36).slice(2), exp: Math.floor(Date.now() / 1000) + 300 }) }}",
+        "options": {
+          "algorithm": "HS256"
+        }
+      },
+      "id": "32d119f1-24d0-422d-8194-78043a8b639c",
+      "name": "Sign complete",
+      "type": "n8n-nodes-base.jwt",
+      "typeVersion": 1,
+      "position": [
+        1540,
+        100
+      ],
+      "credentials": {
+        "jwtAuth": {
+          "id": "lendloopInboundJwt",
+          "name": "LendLoop inbound (n8n to Convex)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.convexUrl }}/automation/events/complete",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.token }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "8c655618-a38d-45fb-ab48-5b1f9fa388ba",
+      "name": "Report sent to Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        100
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "5cb772f2-0b2f-4695-af71-b39eb4c2501d",
+      "name": "Done",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1980,
+        100
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Claims valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claims valid?": {
+      "main": [
+        [
+          {
+            "node": "Sign claim",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign claim": {
+      "main": [
+        [
+          {
+            "node": "Claim event in Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim event in Convex": {
+      "main": [
+        [
+          {
+            "node": "Claimed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claimed?": {
+      "main": [
+        [
+          {
+            "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Already handled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send email": {
+      "main": [
+        [
+          {
+            "node": "Sign complete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign complete": {
+      "main": [
+        [
+          {
+            "node": "Report sent to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report sent to Convex": {
+      "main": [
+        [
+          {
+            "node": "Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Taipei",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "active": false,
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

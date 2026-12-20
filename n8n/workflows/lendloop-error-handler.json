@@ -1,0 +1,190 @@
+{
+  "name": "LendLoop: error handler",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "0db7b869-ed96-415d-95ba-cc5881eca09c",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9a5f4478-3747-44ca-88cc-29277b3e22af",
+              "name": "convexUrl",
+              "value": "http://host.docker.internal:3211",
+              "type": "string"
+            },
+            {
+              "id": "58fc2c71-390a-4d85-bbed-2a986c492c91",
+              "name": "fromEmail",
+              "value": "LendLoop <no-reply@lendloop.example>",
+              "type": "string"
+            },
+            {
+              "id": "0052f85b-acec-4317-9791-c4e8521fd8eb",
+              "name": "adminEmail",
+              "value": "admin@lendloop.example",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "37182ddf-aa74-4cd1-b01c-229bb8dca4ef",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.fromEmail }}",
+        "toEmail": "={{ $('Config').first().json.adminEmail }}",
+        "subject": "={{ 'LendLoop automation failed: ' + $('Error Trigger').first().json.workflow.name }}",
+        "emailFormat": "text",
+        "text": "={{ 'Workflow: ' + $('Error Trigger').first().json.workflow.name + '\\nNode: ' + ($('Error Trigger').first().json.execution.lastNodeExecuted || 'unknown') + '\\nError: ' + (($('Error Trigger').first().json.execution.error && $('Error Trigger').first().json.execution.error.message) || 'unknown') + '\\nExecution: ' + ($('Error Trigger').first().json.execution.id || 'unknown') }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "a6c39e04-18d3-4510-a5f0-7ea3ca3a0da6",
+      "name": "Alert admin",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        440,
+        300
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "mailpitSmtp",
+          "name": "Mailpit (local)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "sign",
+        "useJson": true,
+        "claimsJson": "={{ JSON.stringify({ purpose: 'workflow.failure', workflow: String($('Error Trigger').first().json.workflow.name), node: String($('Error Trigger').first().json.execution.lastNodeExecuted || 'unknown'), message: String(($('Error Trigger').first().json.execution.error && $('Error Trigger').first().json.execution.error.message) || 'unknown').slice(0, 300), executionId: String($('Error Trigger').first().json.execution.id || 'unknown'), iss: 'lendloop-n8n', aud: 'lendloop-convex', jti: $execution.id + '-' + $itemIndex + '-' + Math.random().toString(36).slice(2), exp: Math.floor(Date.now() / 1000) + 300 }) }}",
+        "options": {
+          "algorithm": "HS256"
+        }
+      },
+      "id": "b95feea8-553a-4e51-b8e1-42813a84f852",
+      "name": "Sign failure report",
+      "type": "n8n-nodes-base.jwt",
+      "typeVersion": 1,
+      "position": [
+        660,
+        300
+      ],
+      "credentials": {
+        "jwtAuth": {
+          "id": "lendloopInboundJwt",
+          "name": "LendLoop inbound (n8n to Convex)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.convexUrl }}/automation/failures",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.token }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "4d8cec52-2710-4f39-88fe-bfb36fe51bb8",
+      "name": "Report failure to Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Alert admin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert admin": {
+      "main": [
+        [
+          {
+            "node": "Sign failure report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign failure report": {
+      "main": [
+        [
+          {
+            "node": "Report failure to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Taipei",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "active": false,
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

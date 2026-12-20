@@ -9,6 +9,15 @@ services:
       - GENERIC_TIMEZONE=Asia/Taipei
       - TZ=Asia/Taipei
       - N8N_DIAGNOSTICS_ENABLED=false
+      # SSRF protection is off by default in n8n. Turn it on (blocks localhost,
+      # private networks and cloud metadata, for HTTP and SMTP alike) and allow
+      # only the two internal hosts the workflows need: the Convex backend and
+      # the local mail catcher.
+      - N8N_SSRF_PROTECTION_ENABLED=true
+      - N8N_SSRF_ALLOWED_HOSTNAMES=host.docker.internal,mailpit
+      # Keep the n8n 2.x+ default explicit: workflows cannot read env vars,
+      # including N8N_ENCRYPTION_KEY. Secrets live in n8n credentials instead.
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=true
     extra_hosts:
       - "host.docker.internal:host-gateway" # lets n8n reach the local Convex backend
     volumes:
