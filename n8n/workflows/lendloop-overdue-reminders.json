@@ -12,7 +12,7 @@
           ]
         }
       },
-      "id": "da4a837c-a1f6-4794-aa71-dd887c89d245",
+      "id": "ae89cdc6-26e2-47f4-8f82-2aea5832d237",
       "name": "Every day at 09:00",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -26,19 +26,19 @@
         "assignments": {
           "assignments": [
             {
-              "id": "e2b03144-f3ac-43b5-84fd-7eac7b50d653",
+              "id": "9eed0695-90b2-4628-aaf1-52f2fb837940",
               "name": "convexUrl",
               "value": "http://host.docker.internal:3211",
               "type": "string"
             },
             {
-              "id": "1e68cde4-e93c-4346-9645-157f4c8486a2",
+              "id": "75031797-9e84-45bf-bac7-ca1716d8cac6",
               "name": "fromEmail",
               "value": "LendLoop <no-reply@lendloop.example>",
               "type": "string"
             },
             {
-              "id": "d68db64a-01e0-467a-b4ed-3b36df08cde7",
+              "id": "75609137-967c-455f-ad00-4ec3dbc37d5f",
               "name": "adminEmail",
               "value": "admin@lendloop.example",
               "type": "string"
@@ -48,7 +48,7 @@
         "includeOtherFields": true,
         "options": {}
       },
-      "id": "2f35ac50-b5ff-44a2-a8d2-fcc763f0d5bd",
+      "id": "b68536b9-c52c-457c-9a09-4ae1f924dfc0",
       "name": "Config",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
@@ -66,7 +66,7 @@
           "algorithm": "HS256"
         }
       },
-      "id": "d198b2d9-9e9d-4870-ae7f-eb8216bb3605",
+      "id": "10a22a42-e058-40c5-809a-067d48a9b960",
       "name": "Sign list request",
       "type": "n8n-nodes-base.jwt",
       "typeVersion": 1,
@@ -98,7 +98,7 @@
           "timeout": 10000
         }
       },
-      "id": "3e356325-dc65-494e-aa8e-f209f70e0cd9",
+      "id": "5e1abb8a-d2cf-463e-9542-17b0b49f1559",
       "name": "Fetch overdue loans",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -115,7 +115,7 @@
         "fieldToSplitOut": "loans",
         "options": {}
       },
-      "id": "12c1dbcb-e761-43d2-a3fd-167e83f6f918",
+      "id": "e90b5d5c-1be1-4434-812f-d7c57f8f8f21",
       "name": "Split out loans",
       "type": "n8n-nodes-base.splitOut",
       "typeVersion": 1,
@@ -133,7 +133,7 @@
           "algorithm": "HS256"
         }
       },
-      "id": "03018dcf-d413-4b8b-8a84-843d48485cad",
+      "id": "f04df61a-197e-45b5-8423-745531e85830",
       "name": "Sign claim",
       "type": "n8n-nodes-base.jwt",
       "typeVersion": 1,
@@ -165,7 +165,7 @@
           "timeout": 10000
         }
       },
-      "id": "2bd7d86c-ce38-4d98-b644-dae4929461bc",
+      "id": "3668dd79-28f7-4011-a52d-e6d9b31445ae",
       "name": "Claim reminder in Convex",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -187,7 +187,7 @@
           },
           "conditions": [
             {
-              "id": "cbcb8548-2028-4ded-a20f-04aa790ec161",
+              "id": "dd358d15-46eb-4c28-874b-192339bfb9af",
               "leftValue": "={{ $json.claimed }}",
               "rightValue": "",
               "operator": {
@@ -201,7 +201,7 @@
         },
         "options": {}
       },
-      "id": "50c88f4d-a403-474e-aa08-7375f25c357c",
+      "id": "5a753dee-dc45-4f28-aa3a-19d822c7b301",
       "name": "Claimed?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
@@ -221,7 +221,7 @@
           "appendAttribution": false
         }
       },
-      "id": "1eb4b963-568f-4c3f-9a44-f21f9b3476eb",
+      "id": "8399914a-7860-4b77-9c1b-acb42cacae91",
       "name": "Send reminder",
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
@@ -249,7 +249,7 @@
           "algorithm": "HS256"
         }
       },
-      "id": "417ae9d7-4e69-4a20-8612-091810ca530c",
+      "id": "3cdfada9-533f-4c53-97a8-9d952dfa7bba",
       "name": "Sign sent",
       "type": "n8n-nodes-base.jwt",
       "typeVersion": 1,
@@ -281,7 +281,7 @@
           "timeout": 10000
         }
       },
-      "id": "2bf5e397-8c51-4dcf-9ea1-8463a4d6e9b0",
+      "id": "ec32283c-1781-4eb6-b9e2-5af254a29bb2",
       "name": "Report sent to Convex",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -302,7 +302,7 @@
           "algorithm": "HS256"
         }
       },
-      "id": "0d50fa31-530b-43a6-804c-ec37ef3a9af0",
+      "id": "b3a86934-c5ff-4567-9860-54aca96dae33",
       "name": "Sign failed",
       "type": "n8n-nodes-base.jwt",
       "typeVersion": 1,
@@ -334,7 +334,7 @@
           "timeout": 10000
         }
       },
-      "id": "14dfdb0c-5e2b-42bf-99ff-ab0f99164be0",
+      "id": "127144ea-3bc3-4394-87f3-9e504fa48047",
       "name": "Report failure to Convex",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -348,7 +348,7 @@
     },
     {
       "parameters": {},
-      "id": "14c8452f-9345-40a8-af61-cfa044464782",
+      "id": "9e6d24a6-28b0-47b1-9253-db1e96903919",
       "name": "Skip (already reminded today)",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,

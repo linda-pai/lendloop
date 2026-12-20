@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {},
-      "id": "0db7b869-ed96-415d-95ba-cc5881eca09c",
+      "id": "b96674e5-8bc3-4d91-bd16-a190e7c19345",
       "name": "Error Trigger",
       "type": "n8n-nodes-base.errorTrigger",
       "typeVersion": 1,
@@ -17,19 +17,19 @@
         "assignments": {
           "assignments": [
             {
-              "id": "9a5f4478-3747-44ca-88cc-29277b3e22af",
+              "id": "5f593adc-919f-4f4d-811b-988b6a8e3571",
               "name": "convexUrl",
               "value": "http://host.docker.internal:3211",
               "type": "string"
             },
             {
-              "id": "58fc2c71-390a-4d85-bbed-2a986c492c91",
+              "id": "08350802-cffa-4b79-8d33-a31cc5b3a5a7",
               "name": "fromEmail",
               "value": "LendLoop <no-reply@lendloop.example>",
               "type": "string"
             },
             {
-              "id": "0052f85b-acec-4317-9791-c4e8521fd8eb",
+              "id": "d92aba80-b20b-40ee-903b-1db56fa6d615",
               "name": "adminEmail",
               "value": "admin@lendloop.example",
               "type": "string"
@@ -39,7 +39,7 @@
         "includeOtherFields": true,
         "options": {}
       },
-      "id": "37182ddf-aa74-4cd1-b01c-229bb8dca4ef",
+      "id": "66dd8bb8-4703-4d3c-82c6-0b0fdfcb32e5",
       "name": "Config",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
@@ -59,7 +59,7 @@
           "appendAttribution": false
         }
       },
-      "id": "a6c39e04-18d3-4510-a5f0-7ea3ca3a0da6",
+      "id": "9464171a-fdc4-408a-beb8-1264e96408c1",
       "name": "Alert admin",
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
@@ -84,7 +84,7 @@
           "algorithm": "HS256"
         }
       },
-      "id": "b95feea8-553a-4e51-b8e1-42813a84f852",
+      "id": "aad39810-85ed-4180-82e1-9046ccffa027",
       "name": "Sign failure report",
       "type": "n8n-nodes-base.jwt",
       "typeVersion": 1,
@@ -116,7 +116,7 @@
           "timeout": 10000
         }
       },
-      "id": "4d8cec52-2710-4f39-88fe-bfb36fe51bb8",
+      "id": "b50e1310-6f65-48b1-9bce-6bcdc0f7fdfc",
       "name": "Report failure to Convex",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
