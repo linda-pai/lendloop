@@ -1,6 +1,6 @@
 import { fail } from "./errors";
 
-export const MAX_LOAN_DAYS = 30;
+const MAX_LOAN_DAYS = 30;
 
 /** Trims input and enforces length limits. Server-side, so the UI can't skip it. */
 export function cleanText(

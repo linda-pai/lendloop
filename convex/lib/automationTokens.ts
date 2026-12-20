@@ -12,8 +12,8 @@ import { jwtVerify, SignJWT, type JWTPayload } from "jose";
 const TOKEN_TTL_SECONDS = 300;
 const encoder = new TextEncoder();
 
-export const CONVEX_ISSUER = "lendloop-convex";
-export const N8N_ISSUER = "lendloop-n8n";
+const CONVEX_ISSUER = "lendloop-convex";
+const N8N_ISSUER = "lendloop-n8n";
 
 /** Token Convex sends to n8n. */
 export async function signForN8n(claims: Record<string, unknown>, secret: string): Promise<string> {
