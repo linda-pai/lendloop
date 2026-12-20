@@ -88,6 +88,11 @@ export default defineSchema({
     claimedAt: v.optional(v.number()),
     sentAt: v.optional(v.number()),
     failedAt: v.optional(v.number()),
+    // Shown to admins: when delivery was last tried and when it runs next.
+    lastAttemptAt: v.optional(v.number()),
+    nextAttemptAt: v.optional(v.number()),
+    // The pending delivery job, so a manual retry can replace it.
+    deliveryJobId: v.optional(v.id("_scheduled_functions")),
   })
     .index("by_key", ["key"])
     .index("by_status", ["status"])

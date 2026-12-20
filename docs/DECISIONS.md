@@ -127,3 +127,19 @@ the cost we accepted. Newest at the bottom.
   reports, and a Retry button.
 - **Accepted gap:** An admin retry after an unknown outcome can still send a
   second email. That is a deliberate human decision, made with the error in view.
+
+## 012. Retries are visible and can be run on demand
+
+- **Problem:** An event showing "Queued, 4 attempts" did not say whether the
+  system was still retrying or stuck. The answer was only in the Convex
+  dashboard.
+- **Decision:** Each event records when delivery was last tried and when it
+  runs next. The admin page shows both and refreshes them every 30 seconds.
+  Queued notifications get "Retry now" next to the existing Retry for failed
+  ones.
+- **One retry chain per event:** The event stores its pending delivery job. A
+  manual retry cancels that job before scheduling a new one, so attempts are
+  not counted twice and backoff does not fork.
+- **Why "Retry now" cannot double-send:** If an attempt is already in flight,
+  both reach n8n, and the claim lets only the first one send. The security
+  check script proves a replayed notification sends nothing.

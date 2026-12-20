@@ -18,7 +18,7 @@ import { internal } from "./_generated/api";
 import { signForN8n } from "./lib/automationTokens";
 import { fail } from "./lib/errors";
 import { adminMutation, adminQuery } from "./lib/functions";
-import { findEventByKey } from "./lib/outbox";
+import { findEventByKey, scheduleDelivery } from "./lib/outbox";
 
 const MAX_DELIVERY_ATTEMPTS = 5;
 // Longer than n8n's worst case (claim, email with retries, report back), so a
@@ -127,8 +127,10 @@ export const recordDeliveryFailure = internalMutation({
   handler: async (ctx, { eventId, error, outcomeUnknown }) => {
     const event = await ctx.db.get("automationEvents", eventId);
     if (!event || event.status === "sent" || event.status === "failed") return;
+    const now = Date.now();
     if (outcomeUnknown && event.status === "claimed") {
       await ctx.db.patch("automationEvents", eventId, {
+        lastAttemptAt: now,
         lastError: clip(`Timed out waiting for n8n, result unknown: ${error}`),
       });
       return;
@@ -139,7 +141,10 @@ export const recordDeliveryFailure = internalMutation({
         status: "failed",
         attempts,
         lastError: clip(error),
-        failedAt: Date.now(),
+        lastAttemptAt: now,
+        failedAt: now,
+        nextAttemptAt: undefined,
+        deliveryJobId: undefined,
       });
       return;
     }
@@ -147,8 +152,9 @@ export const recordDeliveryFailure = internalMutation({
       status: "queued", // a claim that failed mid-way can be claimed again
       attempts,
       lastError: clip(error),
+      lastAttemptAt: now,
     });
-    await ctx.scheduler.runAfter(RETRY_DELAYS_MS[attempts - 1], internal.automation.deliver, { eventId });
+    await scheduleDelivery(ctx, event, RETRY_DELAYS_MS[attempts - 1]);
   },
 });
 
@@ -176,7 +182,13 @@ export const claimEvent = internalMutation({
     const event = await findEventByKey(ctx, key);
     if (!event || event.kind !== "request_notification") return { claimed: false, reason: "not_found" };
     if (event.status !== "queued") return { claimed: false, reason: event.status };
-    await ctx.db.patch("automationEvents", event._id, { status: "claimed", claimedAt: Date.now() });
+    const now = Date.now();
+    await ctx.db.patch("automationEvents", event._id, {
+      status: "claimed",
+      claimedAt: now,
+      lastAttemptAt: now,
+      nextAttemptAt: undefined,
+    });
     return { claimed: true, reason: null };
   },
 });
@@ -239,6 +251,7 @@ export const claimReminder = internalMutation({
         recipientId: loan.borrowerId,
         attempts: 1,
         claimedAt: now,
+        lastAttemptAt: now,
       });
       return { claimed: true, reason: null };
     }
@@ -247,6 +260,7 @@ export const claimReminder = internalMutation({
         status: "claimed",
         attempts: event.attempts + 1,
         claimedAt: now,
+        lastAttemptAt: now,
       });
       return { claimed: true, reason: null };
     }
@@ -271,7 +285,13 @@ export const completeEvent = internalMutation({
     if (event.status === "sent") return { ok: true, reason: "already_sent" };
     const now = Date.now();
     if (outcome === "sent") {
-      await ctx.db.patch("automationEvents", event._id, { status: "sent", sentAt: now, lastError: undefined });
+      await ctx.db.patch("automationEvents", event._id, {
+        status: "sent",
+        sentAt: now,
+        lastError: undefined,
+        nextAttemptAt: undefined,
+        deliveryJobId: undefined,
+      });
       return { ok: true, reason: null };
     }
     const lastError = clip(error ?? "n8n reported a failure");
@@ -321,6 +341,7 @@ export const cleanup = internalMutation({
         await ctx.db.patch("automationEvents", event._id, {
           status: "failed",
           failedAt: now,
+          nextAttemptAt: undefined,
           lastError: "No result reported by n8n within 15 minutes",
         });
       }
@@ -348,6 +369,8 @@ export const adminOverview = adminQuery({
         lastError: e.lastError ?? null,
         createdAt: e._creationTime,
         sentAt: e.sentAt ?? null,
+        lastAttemptAt: e.lastAttemptAt ?? null,
+        nextAttemptAt: e.nextAttemptAt ?? null,
       })),
       failures: failures.map((f) => ({
         _id: f._id,
@@ -375,13 +398,19 @@ export const adminRetry = adminMutation({
     if (event.kind !== "request_notification") {
       fail("INVALID_INPUT", "Reminders are retried by the next daily run");
     }
-    if (event.status !== "failed") fail("CONFLICT", `This notification is ${event.status}`);
-    await ctx.db.patch("automationEvents", eventId, {
-      status: "queued",
-      attempts: 0,
-      failedAt: undefined,
-      lastError: undefined, // so any error shown afterwards is from this retry
-    });
-    await ctx.scheduler.runAfter(0, internal.automation.deliver, { eventId });
+    // Failed: start over with a fresh set of attempts. Queued: skip the wait.
+    // Either way the scheduled retry is replaced, not added to. If an attempt
+    // is already in flight, both reach n8n, and the claim lets only one send.
+    if (event.status === "failed") {
+      await ctx.db.patch("automationEvents", eventId, {
+        status: "queued",
+        attempts: 0,
+        failedAt: undefined,
+        lastError: undefined, // so any error shown afterwards is from this retry
+      });
+    } else if (event.status !== "queued") {
+      fail("CONFLICT", `This notification is ${event.status}`);
+    }
+    await scheduleDelivery(ctx, event, 0);
   },
 });
