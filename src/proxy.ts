@@ -1,18 +1,10 @@
-import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+import { clerkMiddleware } from "@clerk/nextjs/server";
 
-// Redirect signed-out visitors away from app pages. This is UX only: the data
-// behind these pages is protected by the checks in each Convex function.
-const isAppRoute = createRouteMatcher([
-  "/tools(.*)",
-  "/listings(.*)",
-  "/requests(.*)",
-  "/incoming(.*)",
-  "/admin(.*)",
-]);
-
-export default clerkMiddleware(async (auth, req) => {
-  if (isAppRoute(req)) await auth.protect();
-});
+// Only makes the Clerk session available to the app. It deliberately does not
+// guard routes by path: each signed-in page renders <SignedInOnly>, and every
+// Convex function checks the caller itself, which is where access control has
+// to live because the browser talks to Convex directly.
+export default clerkMiddleware();
 
 export const config = {
   matcher: [
