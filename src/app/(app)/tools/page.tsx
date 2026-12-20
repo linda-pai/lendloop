@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
@@ -16,8 +17,17 @@ import {
 import { addDaysLocal, localToday } from "@/lib/dates";
 import { errorMessage } from "@/lib/errors";
 import { CATEGORIES, CATEGORY_LABELS, CONDITION_LABELS, type ToolCategory } from "@/lib/labels";
+import { SignedInOnly } from "@/components/SignedInOnly";
 
 export default function ToolsPage() {
+  return (
+    <SignedInOnly>
+      <ToolsView />
+    </SignedInOnly>
+  );
+}
+
+function ToolsView() {
   const [category, setCategory] = useState<ToolCategory | "">("");
   const tools = useQuery(api.tools.list, category ? { category } : {});
 
@@ -60,7 +70,17 @@ export default function ToolsPage() {
                 Lent by {tool.isMine ? "you" : tool.owner.name}{" "}
                 {tool.owner.isTrustedLender && <Badge tone="blue">Trusted Lender</Badge>}
               </p>
-              {!tool.isMine && <RequestForm toolId={tool._id} />}
+              {!tool.isMine &&
+                (tool.requestedByMe ? (
+                  <p className="text-sm text-zinc-600">
+                    You&apos;ve requested this tool.{" "}
+                    <Link href="/requests" className="underline">
+                      See My requests
+                    </Link>
+                  </p>
+                ) : (
+                  <RequestForm toolId={tool._id} />
+                ))}
             </li>
           ))}
         </ul>
