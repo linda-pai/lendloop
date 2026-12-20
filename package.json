@@ -11,6 +11,7 @@
     "n8n:down": "docker compose -f n8n/docker-compose.yml stop",
     "n8n:logs": "docker compose -f n8n/docker-compose.yml logs --tail 50 -f n8n",
     "seed": "convex run seed:run",
+    "test:security": "node scripts/security-check.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"
