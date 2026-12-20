@@ -25,19 +25,6 @@ export function Badge({ tone = "gray", children }: { tone?: keyof typeof badgeTo
   );
 }
 
-const statusTones: Record<string, keyof typeof badgeTones> = {
-  pending: "amber",
-  approved: "green",
-  declined: "red",
-  cancelled: "gray",
-  active: "blue",
-  returned: "gray",
-};
-
-export function StatusBadge({ status }: { status: string }) {
-  return <Badge tone={statusTones[status] ?? "gray"}>{status[0].toUpperCase() + status.slice(1)}</Badge>;
-}
-
 export function ErrorText({ message }: { message: string | null }) {
   if (!message) return null;
   return (
