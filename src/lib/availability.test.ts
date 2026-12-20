@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { availabilityOn, conflictWith, firstFreeRange } from "./availability";
+import { availabilityOn, conflictWith, firstFreeRange, requestState } from "./availability";
 
 const today = "2026-12-20";
 
@@ -54,5 +54,27 @@ describe("request form dates", () => {
     expect(firstFreeRange(booked, today, 3)).toEqual({ startDate: "2026-12-27", endDate: "2026-12-29" });
     expect(firstFreeRange(booked, today, 1)).toEqual({ startDate: "2026-12-23", endDate: "2026-12-23" });
     expect(firstFreeRange([], today, 3)).toEqual({ startDate: "2026-12-20", endDate: "2026-12-22" });
+  });
+});
+
+describe("requestState", () => {
+  const loan = (dueDate: string) => ({ status: "active" as const, dueDate });
+
+  test("an approved loan reads as booked, on loan or overdue depending on today", () => {
+    expect(requestState("approved", loan("2026-12-30"), "2026-12-28", today).label).toBe("Booked");
+    expect(requestState("approved", loan("2026-12-22"), "2026-12-20", today).label).toBe("On loan");
+    expect(requestState("approved", loan("2026-12-19"), "2026-12-15", today).label).toBe("Overdue");
+  });
+
+  test("a returned loan reads as returned, whatever its dates", () => {
+    expect(requestState("approved", { status: "returned", dueDate: "2026-12-19" }, "2026-12-15", today).label).toBe(
+      "Returned",
+    );
+  });
+
+  test("undecided and closed requests keep their own label", () => {
+    expect(requestState("pending", null, "2026-12-28", today).label).toBe("Pending");
+    expect(requestState("declined", null, "2026-12-28", today).label).toBe("Declined");
+    expect(requestState("cancelled", null, "2026-12-28", today).label).toBe("Cancelled");
   });
 });

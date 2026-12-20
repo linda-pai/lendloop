@@ -43,3 +43,28 @@ export function firstFreeRange(bookings: Booking[], from: string, days: number) 
     startDate = addDaysLocal(clash.dueDate, 1);
   }
 }
+
+export type RequestState = {
+  label: "Pending" | "Booked" | "On loan" | "Overdue" | "Returned" | "Declined" | "Cancelled";
+  tone: "amber" | "blue" | "red" | "gray";
+  detail: string | null;
+};
+
+/**
+ * One label for where a request stands today, so the reader does not have to
+ * combine a request status and a loan status in their head.
+ */
+export function requestState(
+  status: "pending" | "approved" | "declined" | "cancelled",
+  loan: { status: "active" | "returned"; dueDate: string } | null,
+  startDate: string,
+  today: string,
+): RequestState {
+  if (status === "pending") return { label: "Pending", tone: "amber", detail: null };
+  if (status === "declined") return { label: "Declined", tone: "red", detail: null };
+  if (status === "cancelled") return { label: "Cancelled", tone: "gray", detail: null };
+  if (!loan || loan.status === "returned") return { label: "Returned", tone: "gray", detail: null };
+  if (startDate > today) return { label: "Booked", tone: "blue", detail: `Starts ${startDate}` };
+  if (loan.dueDate < today) return { label: "Overdue", tone: "red", detail: `Was due back ${loan.dueDate}` };
+  return { label: "On loan", tone: "amber", detail: `Due back ${loan.dueDate}` };
+}
