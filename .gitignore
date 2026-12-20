@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Raw n8n exports, checked for secrets before going into n8n/workflows
+n8n/export/

@@ -9,40 +9,40 @@
         "responseMode": "responseNode",
         "options": {}
       },
-      "id": "7817c4a9-f2ed-49f9-b359-56e3f83d6010",
+      "id": "a71a7564-be8b-4b90-98e1-f11265627be1",
       "name": "Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [
         0,
-        300
+        208
       ],
+      "webhookId": "536358e5-6bd3-4961-aac4-772274dc0643",
       "credentials": {
         "jwtAuth": {
-          "id": "lendloopOutboundJwt",
+          "id": "IXJjzfS75ScX2Vig",
           "name": "LendLoop outbound (Convex to n8n)"
         }
-      },
-      "webhookId": "e6ab5dfd-8ec9-4859-8004-3f91f7ac3757"
+      }
     },
     {
       "parameters": {
         "assignments": {
           "assignments": [
             {
-              "id": "65c1dfe7-0eed-44ff-9370-7ae4fd4b6cb5",
+              "id": "a72b0db8-216a-4759-bb66-5d332513b3da",
               "name": "convexUrl",
               "value": "http://host.docker.internal:3211",
               "type": "string"
             },
             {
-              "id": "e87f6f90-7663-4fa0-afa9-020874ce5397",
+              "id": "e3976414-7cf7-49e9-9887-667c2c3ef69c",
               "name": "fromEmail",
               "value": "LendLoop <no-reply@lendloop.example>",
               "type": "string"
             },
             {
-              "id": "fb056e62-9c82-4123-abd7-26bf0b6907d2",
+              "id": "d82fc05b-aa3c-4ef0-a74c-37da829ded69",
               "name": "adminEmail",
               "value": "admin@lendloop.example",
               "type": "string"
@@ -52,13 +52,13 @@
         "includeOtherFields": true,
         "options": {}
       },
-      "id": "70e9758b-7d64-402c-b3a3-4b7b4928cdbe",
+      "id": "cde7741b-dd8f-44a1-8e09-c088f8abf6e2",
       "name": "Config",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        220,
-        300
+        224,
+        208
       ]
     },
     {
@@ -67,11 +67,12 @@
           "options": {
             "caseSensitive": true,
             "leftValue": "",
-            "typeValidation": "loose"
+            "typeValidation": "loose",
+            "version": 1
           },
           "conditions": [
             {
-              "id": "ddddf2a8-6c1d-4577-a898-c97283c992a6",
+              "id": "00ec94b6-c1fc-484a-8d9d-aa54894892bb",
               "leftValue": "={{ $('Webhook').first().json.jwtPayload.purpose === 'request.notify' && $('Webhook').first().json.jwtPayload.iss === 'lendloop-convex' && $('Webhook').first().json.jwtPayload.aud === 'lendloop-n8n' && $('Webhook').first().json.jwtPayload.exp * 1000 > Date.now() }}",
               "rightValue": "",
               "operator": {
@@ -85,13 +86,13 @@
         },
         "options": {}
       },
-      "id": "f6d6aad5-0e8e-49f6-81e3-8ee92a41adb9",
+      "id": "f0a3446a-442a-47fb-aa35-7097f80dbacc",
       "name": "Claims valid?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        440,
-        300
+        448,
+        208
       ]
     },
     {
@@ -102,35 +103,34 @@
           "responseCode": 401
         }
       },
-      "id": "713133ab-2cfc-4452-9519-3eca3a36fec6",
+      "id": "6914709d-ebef-41be-a5e0-b5da55b760c9",
       "name": "Reject",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        660,
-        480
+        656,
+        384
       ]
     },
     {
       "parameters": {
-        "operation": "sign",
         "useJson": true,
         "claimsJson": "={{ JSON.stringify({ purpose: 'event.claim', eventKey: $('Webhook').first().json.jwtPayload.eventKey, iss: 'lendloop-n8n', aud: 'lendloop-convex', jti: $execution.id + '-' + $itemIndex + '-' + Math.random().toString(36).slice(2), exp: Math.floor(Date.now() / 1000) + 300 }) }}",
         "options": {
           "algorithm": "HS256"
         }
       },
-      "id": "01b10368-b4fe-438b-ab0e-4730e2760096",
+      "id": "e12335ac-3f0a-436e-8c39-398f17bba348",
       "name": "Sign claim",
       "type": "n8n-nodes-base.jwt",
       "typeVersion": 1,
       "position": [
-        660,
-        200
+        656,
+        96
       ],
       "credentials": {
         "jwtAuth": {
-          "id": "lendloopInboundJwt",
+          "id": "97HkRIcVauVLSppe",
           "name": "LendLoop inbound (n8n to Convex)"
         }
       }
@@ -152,13 +152,13 @@
           "timeout": 10000
         }
       },
-      "id": "5f05c013-1f6d-44d5-82e8-60d569b51470",
+      "id": "269a7766-7167-4133-b719-c1833a93c110",
       "name": "Claim event in Convex",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
         880,
-        200
+        96
       ],
       "retryOnFail": true,
       "maxTries": 3,
@@ -170,11 +170,12 @@
           "options": {
             "caseSensitive": true,
             "leftValue": "",
-            "typeValidation": "loose"
+            "typeValidation": "loose",
+            "version": 1
           },
           "conditions": [
             {
-              "id": "5efe3f31-c8e5-4014-88fe-d7fcc9aedc81",
+              "id": "f322f8ab-b956-4075-bd5f-bbd67dc90c63",
               "leftValue": "={{ $json.claimed }}",
               "rightValue": "",
               "operator": {
@@ -188,13 +189,13 @@
         },
         "options": {}
       },
-      "id": "7a1313c8-9335-4813-ac38-52ca88fff826",
+      "id": "5112f494-bec3-4900-ae81-9117d3f0b959",
       "name": "Claimed?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        1100,
-        200
+        1104,
+        96
       ]
     },
     {
@@ -205,13 +206,13 @@
           "responseCode": 200
         }
       },
-      "id": "41ffc66b-3eb7-4439-96cc-46ea892e840e",
+      "id": "13686cf5-20fe-4fe2-bd51-51b877b5dd42",
       "name": "Already handled",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        1320,
-        380
+        1328,
+        288
       ]
     },
     {
@@ -225,44 +226,44 @@
           "appendAttribution": false
         }
       },
-      "id": "f81bb34e-7a39-4855-928a-11cbd06bda99",
+      "id": "28ecb9ee-6476-4c0a-8a1f-75bd56c56251",
       "name": "Send email",
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        1320,
-        100
+        1328,
+        0
       ],
-      "credentials": {
-        "smtp": {
-          "id": "mailpitSmtp",
-          "name": "Mailpit (local)"
-        }
-      },
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 5000
+      "waitBetweenTries": 5000,
+      "webhookId": "3055864e-42f6-4944-851c-2a1c2fb8d2b7",
+      "credentials": {
+        "smtp": {
+          "id": "1AUXURFFKrcfwj8Z",
+          "name": "Mailpit (local)"
+        }
+      }
     },
     {
       "parameters": {
-        "operation": "sign",
         "useJson": true,
         "claimsJson": "={{ JSON.stringify({ purpose: 'event.complete', eventKey: $('Webhook').first().json.jwtPayload.eventKey, outcome: 'sent', iss: 'lendloop-n8n', aud: 'lendloop-convex', jti: $execution.id + '-' + $itemIndex + '-' + Math.random().toString(36).slice(2), exp: Math.floor(Date.now() / 1000) + 300 }) }}",
         "options": {
           "algorithm": "HS256"
         }
       },
-      "id": "d5e7817d-81fe-46dd-ac14-5daea8e64d18",
+      "id": "00aa561a-3215-4924-a993-cfc9a5009de8",
       "name": "Sign complete",
       "type": "n8n-nodes-base.jwt",
       "typeVersion": 1,
       "position": [
-        1540,
-        100
+        1536,
+        0
       ],
       "credentials": {
         "jwtAuth": {
-          "id": "lendloopInboundJwt",
+          "id": "97HkRIcVauVLSppe",
           "name": "LendLoop inbound (n8n to Convex)"
         }
       }
@@ -284,13 +285,13 @@
           "timeout": 10000
         }
       },
-      "id": "6c5d3668-6ce9-4b7b-b08b-0bd61d4a70f2",
+      "id": "80377201-7f32-4622-a5b9-247bdc4867aa",
       "name": "Report sent to Convex",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
         1760,
-        100
+        0
       ],
       "retryOnFail": true,
       "maxTries": 3,
@@ -304,16 +305,17 @@
           "responseCode": 200
         }
       },
-      "id": "e8bbcac0-7324-41cb-ac4b-720a71098eb5",
+      "id": "8bbb9f4d-2429-481b-8213-4c0b761a1a95",
       "name": "Done",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        1980,
-        100
+        1984,
+        0
       ]
     }
   ],
+  "pinData": {},
   "connections": {
     "Webhook": {
       "main": [
@@ -429,16 +431,17 @@
       ]
     }
   },
+  "active": true,
   "settings": {
     "executionOrder": "v1",
-    "timezone": "Asia/Taipei",
-    "saveDataSuccessExecution": "none",
-    "saveDataErrorExecution": "all",
-    "saveManualExecutions": true
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "ostqdy6rUQlNm12v",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
   },
-  "pinData": {},
-  "active": false,
-  "meta": {
-    "templateCredsSetupCompleted": false
-  }
+  "versionId": "b8fdbe9b-d347-4b26-8b97-d80fb73721df",
+  "nodeGroups": [],
+  "id": "Id9GoxXAAmjAm66d",
+  "tags": []
 }

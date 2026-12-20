@@ -3,13 +3,13 @@
   "nodes": [
     {
       "parameters": {},
-      "id": "b96674e5-8bc3-4d91-bd16-a190e7c19345",
+      "id": "249ee7a8-fbdf-4524-89e5-5ead47abe9d9",
       "name": "Error Trigger",
       "type": "n8n-nodes-base.errorTrigger",
       "typeVersion": 1,
       "position": [
         0,
-        300
+        0
       ]
     },
     {
@@ -17,19 +17,19 @@
         "assignments": {
           "assignments": [
             {
-              "id": "5f593adc-919f-4f4d-811b-988b6a8e3571",
+              "id": "7879581e-208f-45d1-8c15-e53ec13ca551",
               "name": "convexUrl",
               "value": "http://host.docker.internal:3211",
               "type": "string"
             },
             {
-              "id": "08350802-cffa-4b79-8d33-a31cc5b3a5a7",
+              "id": "d174d0ed-bcbd-49cf-b54c-c7f035c43757",
               "name": "fromEmail",
               "value": "LendLoop <no-reply@lendloop.example>",
               "type": "string"
             },
             {
-              "id": "d92aba80-b20b-40ee-903b-1db56fa6d615",
+              "id": "097761e5-7b05-4b6e-8e52-c63eb412099f",
               "name": "adminEmail",
               "value": "admin@lendloop.example",
               "type": "string"
@@ -39,13 +39,13 @@
         "includeOtherFields": true,
         "options": {}
       },
-      "id": "66dd8bb8-4703-4d3c-82c6-0b0fdfcb32e5",
+      "id": "216b08e4-b9f9-4a5b-a4e2-83dc16ca165b",
       "name": "Config",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        220,
-        300
+        224,
+        0
       ]
     },
     {
@@ -59,17 +59,18 @@
           "appendAttribution": false
         }
       },
-      "id": "9464171a-fdc4-408a-beb8-1264e96408c1",
+      "id": "83eb50d9-8602-4f68-b68e-447aeb95c23d",
       "name": "Alert admin",
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        440,
-        300
+        448,
+        0
       ],
+      "webhookId": "9642e9ef-bb9d-4a8f-8c07-9a4142c40345",
       "credentials": {
         "smtp": {
-          "id": "mailpitSmtp",
+          "id": "1AUXURFFKrcfwj8Z",
           "name": "Mailpit (local)"
         }
       },
@@ -77,24 +78,23 @@
     },
     {
       "parameters": {
-        "operation": "sign",
         "useJson": true,
         "claimsJson": "={{ JSON.stringify({ purpose: 'workflow.failure', workflow: String($('Error Trigger').first().json.workflow.name), node: String($('Error Trigger').first().json.execution.lastNodeExecuted || 'unknown'), message: String(($('Error Trigger').first().json.execution.error && $('Error Trigger').first().json.execution.error.message) || 'unknown').slice(0, 300), executionId: String($('Error Trigger').first().json.execution.id || 'unknown'), iss: 'lendloop-n8n', aud: 'lendloop-convex', jti: $execution.id + '-' + $itemIndex + '-' + Math.random().toString(36).slice(2), exp: Math.floor(Date.now() / 1000) + 300 }) }}",
         "options": {
           "algorithm": "HS256"
         }
       },
-      "id": "aad39810-85ed-4180-82e1-9046ccffa027",
+      "id": "af85b974-ab64-4271-b840-085d9ef2da59",
       "name": "Sign failure report",
       "type": "n8n-nodes-base.jwt",
       "typeVersion": 1,
       "position": [
-        660,
-        300
+        656,
+        0
       ],
       "credentials": {
         "jwtAuth": {
-          "id": "lendloopInboundJwt",
+          "id": "97HkRIcVauVLSppe",
           "name": "LendLoop inbound (n8n to Convex)"
         }
       }
@@ -116,19 +116,20 @@
           "timeout": 10000
         }
       },
-      "id": "b50e1310-6f65-48b1-9bce-6bcdc0f7fdfc",
+      "id": "83b4681b-543a-4e5c-b0f7-d120611de1bd",
       "name": "Report failure to Convex",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
         880,
-        300
+        0
       ],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 5000
     }
   ],
+  "pinData": {},
   "connections": {
     "Error Trigger": {
       "main": [
@@ -175,16 +176,13 @@
       ]
     }
   },
+  "active": true,
   "settings": {
     "executionOrder": "v1",
-    "timezone": "Asia/Taipei",
-    "saveDataSuccessExecution": "none",
-    "saveDataErrorExecution": "all",
-    "saveManualExecutions": true
+    "binaryMode": "separate"
   },
-  "pinData": {},
-  "active": false,
-  "meta": {
-    "templateCredsSetupCompleted": false
-  }
+  "versionId": "3e7be5fb-5c20-4883-b315-a77df69c08cf",
+  "nodeGroups": [],
+  "id": "ostqdy6rUQlNm12v",
+  "tags": []
 }

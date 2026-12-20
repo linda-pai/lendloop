@@ -6,19 +6,18 @@
         "rule": {
           "interval": [
             {
-              "field": "days",
               "triggerAtHour": 9
             }
           ]
         }
       },
-      "id": "ae89cdc6-26e2-47f4-8f82-2aea5832d237",
+      "id": "465eac1f-233b-44b6-95ba-5d889425a0e2",
       "name": "Every day at 09:00",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
         0,
-        300
+        208
       ]
     },
     {
@@ -26,19 +25,19 @@
         "assignments": {
           "assignments": [
             {
-              "id": "9eed0695-90b2-4628-aaf1-52f2fb837940",
+              "id": "6a97c66e-4f6f-48d9-9050-21ade0e0c5b3",
               "name": "convexUrl",
               "value": "http://host.docker.internal:3211",
               "type": "string"
             },
             {
-              "id": "75031797-9e84-45bf-bac7-ca1716d8cac6",
+              "id": "3fff1f31-65bd-415f-816f-8a9c91c36c18",
               "name": "fromEmail",
               "value": "LendLoop <no-reply@lendloop.example>",
               "type": "string"
             },
             {
-              "id": "75609137-967c-455f-ad00-4ec3dbc37d5f",
+              "id": "9bf9b3e2-c4bc-44f1-a09b-362c731cd46f",
               "name": "adminEmail",
               "value": "admin@lendloop.example",
               "type": "string"
@@ -48,35 +47,34 @@
         "includeOtherFields": true,
         "options": {}
       },
-      "id": "b68536b9-c52c-457c-9a09-4ae1f924dfc0",
+      "id": "07b1c143-4d6f-4ae6-8531-3c8d48ab15fe",
       "name": "Config",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        220,
-        300
+        224,
+        208
       ]
     },
     {
       "parameters": {
-        "operation": "sign",
         "useJson": true,
         "claimsJson": "={{ JSON.stringify({ purpose: 'overdue.list', today: $now.setZone('Asia/Taipei').toFormat('yyyy-MM-dd'), iss: 'lendloop-n8n', aud: 'lendloop-convex', jti: $execution.id + '-' + $itemIndex + '-' + Math.random().toString(36).slice(2), exp: Math.floor(Date.now() / 1000) + 300 }) }}",
         "options": {
           "algorithm": "HS256"
         }
       },
-      "id": "10a22a42-e058-40c5-809a-067d48a9b960",
+      "id": "59206a98-b23b-4251-a653-d63555382743",
       "name": "Sign list request",
       "type": "n8n-nodes-base.jwt",
       "typeVersion": 1,
       "position": [
-        440,
-        300
+        448,
+        208
       ],
       "credentials": {
         "jwtAuth": {
-          "id": "lendloopInboundJwt",
+          "id": "97HkRIcVauVLSppe",
           "name": "LendLoop inbound (n8n to Convex)"
         }
       }
@@ -98,13 +96,13 @@
           "timeout": 10000
         }
       },
-      "id": "5e1abb8a-d2cf-463e-9542-17b0b49f1559",
+      "id": "b5a0ed6a-6f58-4fed-97a5-deaa9f10b73b",
       "name": "Fetch overdue loans",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        660,
-        300
+        656,
+        208
       ],
       "retryOnFail": true,
       "maxTries": 3,
@@ -115,35 +113,34 @@
         "fieldToSplitOut": "loans",
         "options": {}
       },
-      "id": "e90b5d5c-1be1-4434-812f-d7c57f8f8f21",
+      "id": "6fefc647-174c-4514-baba-d4eef6f9eca0",
       "name": "Split out loans",
       "type": "n8n-nodes-base.splitOut",
       "typeVersion": 1,
       "position": [
         880,
-        300
+        208
       ]
     },
     {
       "parameters": {
-        "operation": "sign",
         "useJson": true,
         "claimsJson": "={{ JSON.stringify({ purpose: 'reminder.claim', loanId: $json.loanId, date: $json.date, iss: 'lendloop-n8n', aud: 'lendloop-convex', jti: $execution.id + '-' + $itemIndex + '-' + Math.random().toString(36).slice(2), exp: Math.floor(Date.now() / 1000) + 300 }) }}",
         "options": {
           "algorithm": "HS256"
         }
       },
-      "id": "f04df61a-197e-45b5-8423-745531e85830",
+      "id": "8cefb357-b6fc-4f8d-9d0a-5c6280abab86",
       "name": "Sign claim",
       "type": "n8n-nodes-base.jwt",
       "typeVersion": 1,
       "position": [
-        1100,
-        300
+        1104,
+        208
       ],
       "credentials": {
         "jwtAuth": {
-          "id": "lendloopInboundJwt",
+          "id": "97HkRIcVauVLSppe",
           "name": "LendLoop inbound (n8n to Convex)"
         }
       }
@@ -165,13 +162,13 @@
           "timeout": 10000
         }
       },
-      "id": "3668dd79-28f7-4011-a52d-e6d9b31445ae",
+      "id": "a1bdb578-f9d7-4ee7-a53e-d1d93839d139",
       "name": "Claim reminder in Convex",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1320,
-        300
+        1328,
+        208
       ],
       "retryOnFail": true,
       "maxTries": 3,
@@ -183,11 +180,12 @@
           "options": {
             "caseSensitive": true,
             "leftValue": "",
-            "typeValidation": "loose"
+            "typeValidation": "loose",
+            "version": 1
           },
           "conditions": [
             {
-              "id": "dd358d15-46eb-4c28-874b-192339bfb9af",
+              "id": "8de4c64a-ad01-4aa2-81a7-6eeadfb8dd1c",
               "leftValue": "={{ $json.claimed }}",
               "rightValue": "",
               "operator": {
@@ -201,13 +199,13 @@
         },
         "options": {}
       },
-      "id": "5a753dee-dc45-4f28-aa3a-19d822c7b301",
+      "id": "47030663-61fd-4300-8812-b05875019bd3",
       "name": "Claimed?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        1540,
-        300
+        1536,
+        208
       ]
     },
     {
@@ -221,45 +219,45 @@
           "appendAttribution": false
         }
       },
-      "id": "8399914a-7860-4b77-9c1b-acb42cacae91",
+      "id": "6a381a44-be60-412f-9c30-fc038c84df84",
       "name": "Send reminder",
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
         1760,
-        200
+        96
       ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "webhookId": "825a257e-98c6-4239-80f3-5ac6bae64e70",
       "credentials": {
         "smtp": {
-          "id": "mailpitSmtp",
+          "id": "1AUXURFFKrcfwj8Z",
           "name": "Mailpit (local)"
         }
       },
-      "onError": "continueErrorOutput",
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 5000
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
-        "operation": "sign",
         "useJson": true,
         "claimsJson": "={{ JSON.stringify({ purpose: 'event.complete', eventKey: $('Claim reminder in Convex').item.json.key, outcome: 'sent', iss: 'lendloop-n8n', aud: 'lendloop-convex', jti: $execution.id + '-' + $itemIndex + '-' + Math.random().toString(36).slice(2), exp: Math.floor(Date.now() / 1000) + 300 }) }}",
         "options": {
           "algorithm": "HS256"
         }
       },
-      "id": "3cdfada9-533f-4c53-97a8-9d952dfa7bba",
+      "id": "494c088f-9356-4e94-88e5-458d82016e59",
       "name": "Sign sent",
       "type": "n8n-nodes-base.jwt",
       "typeVersion": 1,
       "position": [
-        1980,
-        100
+        1984,
+        0
       ],
       "credentials": {
         "jwtAuth": {
-          "id": "lendloopInboundJwt",
+          "id": "97HkRIcVauVLSppe",
           "name": "LendLoop inbound (n8n to Convex)"
         }
       }
@@ -281,13 +279,13 @@
           "timeout": 10000
         }
       },
-      "id": "ec32283c-1781-4eb6-b9e2-5af254a29bb2",
+      "id": "e0230de8-5167-4194-ae3d-54380742712c",
       "name": "Report sent to Convex",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2200,
-        100
+        2208,
+        0
       ],
       "retryOnFail": true,
       "maxTries": 3,
@@ -295,24 +293,23 @@
     },
     {
       "parameters": {
-        "operation": "sign",
         "useJson": true,
         "claimsJson": "={{ JSON.stringify({ purpose: 'event.complete', eventKey: $('Claim reminder in Convex').item.json.key, outcome: 'failed', error: String(($json.error && $json.error.message) || 'Email failed').slice(0, 300), iss: 'lendloop-n8n', aud: 'lendloop-convex', jti: $execution.id + '-' + $itemIndex + '-' + Math.random().toString(36).slice(2), exp: Math.floor(Date.now() / 1000) + 300 }) }}",
         "options": {
           "algorithm": "HS256"
         }
       },
-      "id": "b3a86934-c5ff-4567-9860-54aca96dae33",
+      "id": "54dbc25a-7236-41fe-8be6-f609c13c1706",
       "name": "Sign failed",
       "type": "n8n-nodes-base.jwt",
       "typeVersion": 1,
       "position": [
-        1980,
-        320
+        1984,
+        224
       ],
       "credentials": {
         "jwtAuth": {
-          "id": "lendloopInboundJwt",
+          "id": "97HkRIcVauVLSppe",
           "name": "LendLoop inbound (n8n to Convex)"
         }
       }
@@ -334,13 +331,13 @@
           "timeout": 10000
         }
       },
-      "id": "127144ea-3bc3-4394-87f3-9e504fa48047",
+      "id": "fee79f5c-68c5-48ed-8322-548ee58e333c",
       "name": "Report failure to Convex",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2200,
-        320
+        2208,
+        224
       ],
       "retryOnFail": true,
       "maxTries": 3,
@@ -348,16 +345,17 @@
     },
     {
       "parameters": {},
-      "id": "9e6d24a6-28b0-47b1-9253-db1e96903919",
+      "id": "676457f5-e2a3-4665-b3fa-b4c814b9dacd",
       "name": "Skip (already reminded today)",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
       "position": [
         1760,
-        440
+        336
       ]
     }
   ],
+  "pinData": {},
   "connections": {
     "Every day at 09:00": {
       "main": [
@@ -495,16 +493,17 @@
       ]
     }
   },
+  "active": true,
   "settings": {
     "executionOrder": "v1",
-    "timezone": "Asia/Taipei",
-    "saveDataSuccessExecution": "none",
-    "saveDataErrorExecution": "all",
-    "saveManualExecutions": true
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "ostqdy6rUQlNm12v",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
   },
-  "pinData": {},
-  "active": false,
-  "meta": {
-    "templateCredsSetupCompleted": false
-  }
+  "versionId": "3ec6c4f3-9b24-441d-8d9c-691a4bb58ab4",
+  "nodeGroups": [],
+  "id": "2bRgi2fjvOmYAqwQ",
+  "tags": []
 }
