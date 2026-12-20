@@ -14,10 +14,12 @@ import {
   PageTitle,
   secondaryButtonClass,
 } from "@/components/ui";
-import { addDaysLocal, localToday } from "@/lib/dates";
+import { addDaysLocal, formatRange, localToday } from "@/lib/dates";
 import { errorMessage } from "@/lib/errors";
 import { CATEGORIES, CATEGORY_LABELS, CONDITION_LABELS, type ToolCategory } from "@/lib/labels";
 import { SignedInOnly } from "@/components/SignedInOnly";
+import { AvailabilityBadge } from "@/components/AvailabilityBadge";
+import { conflictWith, firstFreeRange, type Booking } from "@/lib/availability";
 
 export default function ToolsPage() {
   return (
@@ -60,7 +62,7 @@ function ToolsView() {
             <li key={tool._id} className="flex flex-col gap-2 rounded-lg border border-zinc-200 dark:border-zinc-800 p-4">
               <div className="flex items-start justify-between gap-2">
                 <h2 className="font-medium">{tool.name}</h2>
-                {tool.onLoan ? <Badge tone="amber">On loan</Badge> : <Badge tone="green">Available</Badge>}
+                <AvailabilityBadge bookings={tool.bookings} />
               </div>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
                 {CATEGORY_LABELS[tool.category]} · {CONDITION_LABELS[tool.condition]} condition
@@ -79,7 +81,7 @@ function ToolsView() {
                     </Link>
                   </p>
                 ) : (
-                  <RequestForm toolId={tool._id} />
+                  <RequestForm toolId={tool._id} bookings={tool.bookings} />
                 ))}
             </li>
           ))}
@@ -89,11 +91,14 @@ function ToolsView() {
   );
 }
 
-function RequestForm({ toolId }: { toolId: Id<"tools"> }) {
+function RequestForm({ toolId, bookings }: { toolId: Id<"tools">; bookings: Booking[] }) {
   const createRequest = useMutation(api.requests.create);
   const [open, setOpen] = useState(false);
-  const [startDate, setStartDate] = useState(() => localToday());
-  const [endDate, setEndDate] = useState(() => addDaysLocal(localToday(), 2));
+  // Defaults to the first three free days, so the form opens on dates that work.
+  const [startDate, setStartDate] = useState(() => firstFreeRange(bookings, localToday(), 3).startDate);
+  const [endDate, setEndDate] = useState(() => firstFreeRange(bookings, localToday(), 3).endDate);
+  // Checked here for instant feedback; requests.create checks again on the server.
+  const clash = conflictWith(bookings, startDate, endDate);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -123,6 +128,11 @@ function RequestForm({ toolId }: { toolId: Id<"tools"> }) {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-2 rounded-md bg-zinc-50 dark:bg-zinc-900 p-3">
+      {bookings.length > 0 && (
+        <p className="text-xs text-zinc-600 dark:text-zinc-400">
+          Already booked: {bookings.map((b) => formatRange(b.startDate, b.dueDate)).join(", ")}
+        </p>
+      )}
       <div className="flex gap-2">
         <label className="flex-1 text-xs">
           From
@@ -135,9 +145,15 @@ function RequestForm({ toolId }: { toolId: Id<"tools"> }) {
             onChange={(e) => setEndDate(e.target.value)} />
         </label>
       </div>
+      {clash && (
+        <p className="text-sm text-amber-700 dark:text-amber-400">
+          Overlaps the booking {formatRange(clash.startDate, clash.dueDate)}. The earliest free start is{" "}
+          {addDaysLocal(clash.dueDate, 1)}.
+        </p>
+      )}
       <ErrorText message={error} />
       <div className="flex gap-2">
-        <button type="submit" className={buttonClass} disabled={busy}>
+        <button type="submit" className={buttonClass} disabled={busy || clash !== null}>
           {busy ? "Sending..." : "Send request"}
         </button>
         <button type="button" className={secondaryButtonClass} onClick={() => setOpen(false)}>

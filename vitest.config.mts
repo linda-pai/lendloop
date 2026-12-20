@@ -5,6 +5,6 @@ export default defineConfig({
     // Same runtime Convex functions run in.
     environment: "edge-runtime",
     server: { deps: { inline: ["convex-test"] } },
-    include: ["convex/**/*.test.ts"],
+    include: ["convex/**/*.test.ts", "src/**/*.test.ts"],
   },
 });

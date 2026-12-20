@@ -5,7 +5,6 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import type { Doc } from "../../../../convex/_generated/dataModel";
 import {
-  Badge,
   buttonClass,
   dangerButtonClass,
   EmptyState,
@@ -24,9 +23,11 @@ import {
   type ToolCondition,
 } from "@/lib/labels";
 import { SignedInOnly } from "@/components/SignedInOnly";
+import { AvailabilityBadge } from "@/components/AvailabilityBadge";
+import type { Booking } from "@/lib/availability";
 
 type ToolInput = { name: string; category: ToolCategory; condition: ToolCondition; description: string };
-type Listing = Pick<Doc<"tools">, "_id" | "name" | "category" | "condition" | "description"> & { onLoan: boolean };
+type Listing = Pick<Doc<"tools">, "_id" | "name" | "category" | "condition" | "description"> & { bookings: Booking[] };
 
 const EMPTY: ToolInput = { name: "", category: "power_tools", condition: "good", description: "" };
 
@@ -107,7 +108,7 @@ function ListingRow({ tool }: { tool: Listing }) {
             {CATEGORY_LABELS[tool.category]} · {CONDITION_LABELS[tool.condition]} condition
           </p>
         </div>
-        {tool.onLoan ? <Badge tone="amber">On loan</Badge> : <Badge tone="green">Available</Badge>}
+        <AvailabilityBadge bookings={tool.bookings} />
       </div>
       {tool.description && <p className="text-sm text-zinc-700 dark:text-zinc-300">{tool.description}</p>}
       <ErrorText message={error} />
