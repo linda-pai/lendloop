@@ -7,7 +7,8 @@ import { v } from "convex/values";
 const app = defineApp({
   env: {
     CLERK_FRONTEND_API_URL: v.string(),
-    // Base URL of n8n, e.g. http://localhost:5678 (no trailing slash).
+    // Base URL of n8n, e.g. http://127.0.0.1:5678 (no trailing slash). Use the
+    // address n8n is bound to; "localhost" may resolve to IPv6 and miss it.
     N8N_WEBHOOK_BASE_URL: v.string(),
     // Two separate shared secrets, one per direction, so leaking one does not
     // let an attacker forge traffic the other way. Generate each with
