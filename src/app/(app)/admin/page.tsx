@@ -18,6 +18,7 @@ import {
 import { formatRange } from "@/lib/dates";
 import { errorMessage } from "@/lib/errors";
 import { timeAgo } from "@/lib/time";
+import { useNow } from "@/hooks/useNow";
 import { SignedInOnly } from "@/components/SignedInOnly";
 
 export default function AdminPage() {
@@ -184,6 +185,7 @@ const KIND_LABELS = {
 function Automation() {
   const overview = useQuery(api.automation.adminOverview);
   const retry = useMutation(api.automation.adminRetry);
+  const now = useNow();
   const [error, setError] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<Id<"automationEvents"> | null>(null);
 
@@ -222,7 +224,7 @@ function Automation() {
                 <th className="px-3 py-2 font-medium">Status</th>
                 <th className="px-3 py-2 font-medium">Attempts</th>
                 <th className="px-3 py-2 font-medium">Last error</th>
-                <th className="px-3 py-2 font-medium">Created</th>
+                <th className="px-3 py-2 font-medium">Timing</th>
                 <th className="px-3 py-2" />
               </tr>
             </thead>
@@ -247,13 +249,19 @@ function Automation() {
                       </button>
                     )}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2 text-zinc-600 dark:text-zinc-400">{timeAgo(event.createdAt)}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-zinc-600 dark:text-zinc-400">
+                    <EventTiming event={event} now={now} />
+                  </td>
                   <td className="px-3 py-2 text-right">
-                    {event.status === "failed" && event.kind === "request_notification" && (
-                      <button className={secondaryButtonClass} onClick={() => retryEvent(event._id)}>
-                        Retry
-                      </button>
-                    )}
+                    {event.kind === "request_notification" &&
+                      (event.status === "failed" || event.status === "queued") && (
+                        <button
+                          className={`${secondaryButtonClass} whitespace-nowrap`}
+                          onClick={() => retryEvent(event._id)}
+                        >
+                          {event.status === "failed" ? "Retry" : "Retry now"}
+                        </button>
+                      )}
                   </td>
                 </tr>
               ))}
@@ -277,6 +285,34 @@ function Automation() {
         </div>
       )}
     </section>
+  );
+}
+
+type EventRow = {
+  status: "queued" | "claimed" | "sent" | "failed";
+  createdAt: number;
+  sentAt: number | null;
+  lastAttemptAt: number | null;
+  nextAttemptAt: number | null;
+};
+
+/** What happened last and what happens next, so a stuck event is obvious. */
+function EventTiming({ event, now }: { event: EventRow; now: number }) {
+  const lines: string[] = [];
+  if (event.status === "sent" && event.sentAt) lines.push(`Sent ${timeAgo(event.sentAt, now)}`);
+  else if (event.lastAttemptAt) lines.push(`Tried ${timeAgo(event.lastAttemptAt, now)}`);
+  else lines.push(`Created ${timeAgo(event.createdAt, now)}`);
+  if (event.status === "queued" && event.nextAttemptAt) {
+    lines.push(event.nextAttemptAt > now ? `Next try ${timeAgo(event.nextAttemptAt, now)}` : "Trying now");
+  }
+  return (
+    <>
+      {lines.map((line, i) => (
+        <span key={line} className={i === 0 ? "block" : "block text-xs text-zinc-500 dark:text-zinc-500"}>
+          {line}
+        </span>
+      ))}
+    </>
   );
 }
 
