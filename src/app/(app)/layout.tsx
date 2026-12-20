@@ -1,16 +1,14 @@
 "use client";
 
-// Shell for signed-in pages. The proxy already redirects signed-out visitors;
-// this layout also waits until the user record exists in Convex, because every
-// query below needs it. Real access control still lives in Convex functions.
+// Shell for signed-in pages. It always renders {children}; each page guards
+// itself with <SignedInOnly>. The proxy redirects signed-out visitors, and real
+// access control lives in Convex functions.
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { SignInButton, UserButton } from "@clerk/nextjs";
+import { UserButton } from "@clerk/nextjs";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
-import { useStoreUser } from "@/hooks/useStoreUser";
-import { buttonClass } from "@/components/ui";
 
 const NAV = [
   { href: "/tools", label: "All tools" },
@@ -20,24 +18,6 @@ const NAV = [
 ];
 
 export default function AppLayout({ children }: { children: ReactNode }) {
-  const { isLoading, isAuthenticated } = useStoreUser();
-
-  if (isLoading) {
-    return <p className="p-10 text-sm text-zinc-500">Loading...</p>;
-  }
-  if (!isAuthenticated) {
-    return (
-      <div className="p-10">
-        <SignInButton mode="modal">
-          <button className={buttonClass}>Sign in to lend or borrow</button>
-        </SignInButton>
-      </div>
-    );
-  }
-  return <SignedInShell>{children}</SignedInShell>;
-}
-
-function SignedInShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const me = useQuery(api.users.me);
   const items = me?.role === "admin" ? [...NAV, { href: "/admin", label: "Admin" }] : NAV;

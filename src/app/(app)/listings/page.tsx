@@ -23,6 +23,7 @@ import {
   type ToolCategory,
   type ToolCondition,
 } from "@/lib/labels";
+import { SignedInOnly } from "@/components/SignedInOnly";
 
 type ToolInput = { name: string; category: ToolCategory; condition: ToolCondition; description: string };
 type Listing = Pick<Doc<"tools">, "_id" | "name" | "category" | "condition" | "description"> & { onLoan: boolean };
@@ -30,6 +31,14 @@ type Listing = Pick<Doc<"tools">, "_id" | "name" | "category" | "condition" | "d
 const EMPTY: ToolInput = { name: "", category: "power_tools", condition: "good", description: "" };
 
 export default function ListingsPage() {
+  return (
+    <SignedInOnly>
+      <ListingsView />
+    </SignedInOnly>
+  );
+}
+
+function ListingsView() {
   const listings = useQuery(api.tools.myListings);
   const createTool = useMutation(api.tools.create);
 

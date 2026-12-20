@@ -17,8 +17,17 @@ import {
 } from "@/components/ui";
 import { formatRange } from "@/lib/dates";
 import { errorMessage } from "@/lib/errors";
+import { SignedInOnly } from "@/components/SignedInOnly";
 
 export default function AdminPage() {
+  return (
+    <SignedInOnly>
+      <AdminView />
+    </SignedInOnly>
+  );
+}
+
+function AdminView() {
   const me = useQuery(api.users.me);
   if (me === undefined) return <p className="text-sm text-zinc-500">Loading...</p>;
   if (me?.role !== "admin") return <EmptyState>This page is for admins.</EmptyState>;
