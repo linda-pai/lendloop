@@ -1,6 +1,10 @@
+# Fixed project name, so containers and the volume are lendloop-* whatever
+# the folder is called, and never shared with another compose project.
+name: lendloop
+
 services:
   n8n:
-    image: docker.n8n.io/n8nio/n8n:latest # pin to a fixed version after first run
+    image: docker.n8n.io/n8nio/n8n:3.6.6 # pinned: the workflows were built and tested on it
     restart: unless-stopped
     ports:
       - "127.0.0.1:5678:5678" # bind to localhost only
@@ -27,7 +31,7 @@ services:
   # compose network; nothing leaves the machine and no SMTP credentials exist.
   # Read the caught mail at http://localhost:8025.
   mailpit:
-    image: axllent/mailpit:latest # pin to a fixed version after first run
+    image: axllent/mailpit:v1.35.1 # pinned to the version this was tested with
     restart: unless-stopped
     ports:
       - "127.0.0.1:8025:8025" # web UI only; SMTP (1025) is not published to the host

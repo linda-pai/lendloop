@@ -205,15 +205,25 @@ for (const name of WORKFLOWS) {
 run("docker", [...COMPOSE, "restart", "n8n"]);
 await waitFor(`${N8N_URL}/healthz`, "n8n");
 
-// n8n answers /healthz before it has registered the published workflows, so
-// poll. An unsigned call must be refused (401 or 403), not unknown (404).
-let probe = 404;
-for (let i = 0; i < 30 && probe === 404; i++) {
+// n8n answers /healthz before it has registered the published workflows, and
+// a busy machine can take a while. Poll until an unsigned call is refused
+// (401 or 403). Anything else after a minute is a failure: 404 means the
+// workflow is not live, 200 would mean it accepts unsigned calls.
+const refused = (status) => status === 401 || status === 403;
+let probe = 0;
+for (let i = 0; i < 60 && !refused(probe); i++) {
   if (i > 0) await new Promise((resolve) => setTimeout(resolve, 1_000));
-  probe = (await fetch(`${N8N_URL}/webhook/lendloop-request-event`, { method: "POST" })).status;
+  try {
+    probe = (await fetch(`${N8N_URL}/webhook/lendloop-request-event`, { method: "POST" })).status;
+  } catch {
+    probe = 0; // restarting
+  }
 }
-if (probe !== 401 && probe !== 403) {
-  fail(`The request-notifications webhook answered ${probe} instead of refusing an unsigned call. Check it in n8n.`);
+if (probe === 404 || probe === 0) {
+  fail("The request-notifications webhook is not live after a minute. Run `npm run setup` again, or check `npm run n8n:logs`.");
+}
+if (!refused(probe)) {
+  fail(`The request-notifications webhook answered ${probe} to an unsigned call instead of refusing it. Check its authentication in n8n.`);
 }
 ok(`Webhook is live and refuses unsigned calls (${probe})`);
 
