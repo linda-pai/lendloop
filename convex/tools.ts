@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { assertToolOwner } from "./lib/auth";
-import { isOnLoan } from "./lib/availability";
+import { bookings, isOnLoan } from "./lib/availability";
 import { fail } from "./lib/errors";
 import { adminMutation, publicQuery, userMutation, userQuery } from "./lib/functions";
 import { enqueueRequestNotification } from "./lib/outbox";
@@ -69,7 +69,7 @@ export const list = userQuery({
           isMine: tool.ownerId === ctx.user._id,
           // Lets the UI say "already requested" up front instead of after submit.
           requestedByMe: pending.some((r) => r.borrowerId === ctx.user._id),
-          onLoan: await isOnLoan(ctx, tool._id),
+          bookings: await bookings(ctx, tool._id),
         };
       }),
     );
@@ -92,7 +92,7 @@ export const myListings = userQuery({
         category: tool.category,
         condition: tool.condition,
         description: tool.description,
-        onLoan: await isOnLoan(ctx, tool._id),
+        bookings: await bookings(ctx, tool._id),
       })),
     );
   },

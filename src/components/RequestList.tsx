@@ -6,8 +6,10 @@ import { useState } from "react";
 import { useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
-import { buttonClass, EmptyState, ErrorText, secondaryButtonClass, StatusBadge } from "@/components/ui";
-import { formatRange } from "@/lib/dates";
+import { Badge, buttonClass, EmptyState, ErrorText, secondaryButtonClass } from "@/components/ui";
+import { AutomationActivity } from "@/components/AutomationActivity";
+import { requestState } from "@/lib/availability";
+import { formatRange, localToday } from "@/lib/dates";
 import { errorMessage } from "@/lib/errors";
 
 type RequestRow = FunctionReturnType<typeof api.requests.listMine>[number];
@@ -54,6 +56,7 @@ function RequestItem({ row, viewer }: { row: RequestRow; viewer: "borrower" | "o
 
   const pending = row.status === "pending";
   const activeLoan = row.loan?.status === "active" ? row.loan : null;
+  const state = requestState(row.status, row.loan, row.startDate, localToday());
 
   return (
     <li className="flex flex-col gap-2 rounded-lg border border-zinc-200 dark:border-zinc-800 p-4">
@@ -63,16 +66,19 @@ function RequestItem({ row, viewer }: { row: RequestRow; viewer: "borrower" | "o
             {row.toolName} {row.toolDeleted && <span className="text-xs text-zinc-500 dark:text-zinc-400">(no longer listed)</span>}
           </h3>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            {viewer === "borrower" ? `Lender: ${row.otherPartyName}` : `Requested by ${row.otherPartyName}`}
+            {viewer === "borrower"
+              ? `Lent by ${row.otherPartyName}`
+              : `${row.otherPartyName} wants to borrow it`}
             {" · "}
             {formatRange(row.startDate, row.endDate)}
           </p>
         </div>
-        <div className="flex gap-1">
-          <StatusBadge status={row.status} />
-          {row.loan && <StatusBadge status={row.loan.status === "active" ? "active" : "returned"} />}
-        </div>
+        <span className="flex flex-col items-end gap-0.5 text-right">
+          <Badge tone={state.tone}>{state.label}</Badge>
+          {state.detail && <span className="text-xs text-zinc-500 dark:text-zinc-400">{state.detail}</span>}
+        </span>
       </div>
+      <AutomationActivity items={row.activity} otherPartyName={row.otherPartyName} />
       <ErrorText message={error} />
       <div className="flex gap-2">
         {viewer === "owner" && pending && (

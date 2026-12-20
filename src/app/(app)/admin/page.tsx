@@ -13,11 +13,12 @@ import {
   ErrorText,
   PageTitle,
   secondaryButtonClass,
-  StatusBadge,
 } from "@/components/ui";
 import { formatRange } from "@/lib/dates";
 import { errorMessage } from "@/lib/errors";
 import { timeAgo } from "@/lib/time";
+import { requestState } from "@/lib/availability";
+import { localToday } from "@/lib/dates";
 import { useNow } from "@/hooks/useNow";
 import { SignedInOnly } from "@/components/SignedInOnly";
 
@@ -74,7 +75,7 @@ function AllLoans() {
                   <td className="px-3 py-2">{loan.lenderName}</td>
                   <td className="px-3 py-2">{loan.borrowerName}</td>
                   <td className="px-3 py-2">{formatRange(loan.startDate, loan.dueDate)}</td>
-                  <td className="px-3 py-2"><StatusBadge status={loan.status} /></td>
+                  <td className="px-3 py-2"><LoanState loan={loan} /></td>
                 </tr>
               ))}
             </tbody>
@@ -314,6 +315,12 @@ function EventTiming({ event, now }: { event: EventRow; now: number }) {
       ))}
     </>
   );
+}
+
+/** Same wording as the request lists: booked, on loan, overdue or returned. */
+function LoanState({ loan }: { loan: { status: "active" | "returned"; startDate: string; dueDate: string } }) {
+  const state = requestState("approved", loan, loan.startDate, localToday());
+  return <Badge tone={state.tone}>{state.label}</Badge>;
 }
 
 function AutomationStatus({ status }: { status: "queued" | "claimed" | "sent" | "failed" }) {
