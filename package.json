@@ -6,6 +6,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "setup": "node scripts/setup.mjs",
     "dev": "npm-run-all --parallel --print-label dev:backend dev:frontend",
     "predev": "convex dev --until-success",
     "dev:frontend": "next dev --hostname localhost",
