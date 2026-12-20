@@ -1,6 +1,8 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import {
+  automationKind,
+  automationStatus,
   isoDate,
   loanStatus,
   requestStatus,
@@ -68,4 +70,44 @@ export default defineSchema({
     .index("by_lender", ["lenderId"])
     // Overdue lookup: status = "active" and dueDate < today, as an index range.
     .index("by_status_and_dueDate", ["status", "dueDate"]),
+
+  // One row per logical notification. `key` is the idempotency key:
+  //   request:<requestId>:<status>   one notification per status change
+  //   reminder:<loanId>:<YYYY-MM-DD> at most one reminder per loan per day
+  // Retries and replays find the existing row instead of creating a new one.
+  automationEvents: defineTable({
+    kind: automationKind,
+    key: v.string(),
+    status: automationStatus,
+    requestId: v.optional(v.id("borrowRequests")),
+    requestStatus: v.optional(requestStatus),
+    loanId: v.optional(v.id("loans")),
+    recipientId: v.optional(v.id("users")),
+    attempts: v.number(),
+    lastError: v.optional(v.string()),
+    claimedAt: v.optional(v.number()),
+    sentAt: v.optional(v.number()),
+    failedAt: v.optional(v.number()),
+  })
+    .index("by_key", ["key"])
+    .index("by_status", ["status"])
+    .index("by_request", ["requestId"])
+    .index("by_loan", ["loanId"]),
+
+  // Reported by the n8n error workflow, shown on the admin page.
+  automationFailures: defineTable({
+    workflow: v.string(),
+    node: v.string(),
+    message: v.string(),
+    executionId: v.string(),
+  }),
+
+  // JWT ids already accepted from n8n, kept until the token expires, so a
+  // captured request cannot be replayed.
+  usedTokenIds: defineTable({
+    jti: v.string(),
+    expiresAt: v.number(),
+  })
+    .index("by_jti", ["jti"])
+    .index("by_expiresAt", ["expiresAt"]),
 });

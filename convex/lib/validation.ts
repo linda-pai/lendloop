@@ -58,3 +58,9 @@ export function validateLoanRange(startDate: string, endDate: string, nowMs: num
     fail("INVALID_INPUT", `A loan can last at most ${MAX_LOAN_DAYS} days`);
   }
 }
+
+/** Whether a client-supplied "today" is within a day of the server's UTC date. */
+export function isPlausibleToday(today: string, nowMs: number): boolean {
+  const utc = utcDateString(nowMs);
+  return today >= addDays(utc, -1) && today <= addDays(utc, 1);
+}

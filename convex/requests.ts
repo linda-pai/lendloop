@@ -5,6 +5,7 @@ import { assertRequestParty } from "./lib/auth";
 import { hasOverlappingLoan } from "./lib/availability";
 import { fail } from "./lib/errors";
 import { userMutation, userQuery } from "./lib/functions";
+import { enqueueRequestNotification } from "./lib/outbox";
 import { validateLoanRange } from "./lib/validation";
 import { isoDate } from "./lib/validators";
 
@@ -55,7 +56,7 @@ export const create = userMutation({
       fail("CONFLICT", "The tool is already lent out for some of those dates");
     }
 
-    return await ctx.db.insert("borrowRequests", {
+    const requestId = await ctx.db.insert("borrowRequests", {
       toolId,
       borrowerId: me._id,
       ownerId: tool.ownerId,
@@ -63,6 +64,8 @@ export const create = userMutation({
       endDate,
       status: "pending",
     });
+    await enqueueRequestNotification(ctx, requestId, "pending", tool.ownerId);
+    return requestId;
   },
 });
 
@@ -114,6 +117,7 @@ export const approve = userMutation({
     }
 
     await ctx.db.patch("borrowRequests", requestId, { status: "approved", decidedAt: Date.now() });
+    await enqueueRequestNotification(ctx, requestId, "approved", request.borrowerId);
     return await ctx.db.insert("loans", {
       requestId,
       toolId: request.toolId,
@@ -133,6 +137,7 @@ export const decline = userMutation({
     if (side !== "owner") fail("FORBIDDEN", "Only the tool owner can decline");
     if (request.status !== "pending") fail("CONFLICT", `This request is already ${request.status}`);
     await ctx.db.patch("borrowRequests", requestId, { status: "declined", decidedAt: Date.now() });
+    await enqueueRequestNotification(ctx, requestId, "declined", request.borrowerId);
   },
 });
 
@@ -143,5 +148,6 @@ export const cancel = userMutation({
     if (side !== "borrower") fail("FORBIDDEN", "Only the borrower can cancel");
     if (request.status !== "pending") fail("CONFLICT", `This request is already ${request.status}`);
     await ctx.db.patch("borrowRequests", requestId, { status: "cancelled", decidedAt: Date.now() });
+    await enqueueRequestNotification(ctx, requestId, "cancelled", request.ownerId);
   },
 });
