@@ -143,3 +143,43 @@ the cost we accepted. Newest at the bottom.
 - **Why "Retry now" cannot double-send:** If an attempt is already in flight,
   both reach n8n, and the claim lets only the first one send. The security
   check script proves a replayed notification sends nothing.
+
+## 013. Every account has an email
+
+- **Problem:** `users.email` was optional, mirroring Clerk, where an account
+  can exist without one. A user without an email could list and borrow but
+  would never hear about requests or overdue loans, and delivery retried five
+  times for nothing.
+- **Decision:** Clerk requires email sign-up; `users.store` refuses an
+  identity without an email with a clear message; the schema makes the field
+  required. Collecting it is consistent with data minimization: it is needed
+  for the core flow, and no query a user or admin can call returns it.
+
+## 014. Addresses are masked in stored error text
+
+- **Problem:** Mail servers quote the recipient in errors
+  (`550 <bob@example.com> unknown`). That text was stored as `lastError` and
+  shown to admins, who otherwise never see email addresses.
+- **Decision:** Every error text stored by the automation code (delivery
+  failures, n8n reports, error-workflow reports) passes through one function
+  that masks addresses as `<email>` and caps the length. The reason stays,
+  which is what an admin can act on.
+- **Also:** n8n keeps no execution data for successful or manual runs, keeps
+  failed runs for debugging, and prunes them after 7 days, so run history is
+  not a second copy of recipients' addresses.
+
+## 015. A repeated call from n8n gets the first answer
+
+- **Problem:** Token ids were single use. When n8n's HTTP node retried after a
+  lost response, it resent the same token and got 401. Re-signing would not
+  help either: the claim had succeeded, so a new token got "already claimed",
+  n8n skipped the email, and the notification failed 15 minutes later
+  without ever being sent.
+- **Decision:** The idempotency-key pattern. The first use of a token id runs
+  the handler and stores its answer; a repeat returns that answer without
+  running anything. A retry learns it holds the claim and sends the email; a
+  replay changes nothing. If the handler fails on our side (500), the token id
+  is released so the retry runs again.
+- **Exception:** The overdue list is never repeated, because its answer holds
+  email addresses that a replayed token must not get back. A repeat is a 401;
+  that run fails visibly and the next one catches up.
