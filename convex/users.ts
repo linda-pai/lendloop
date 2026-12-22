@@ -16,7 +16,10 @@ export const store = identityMutation({
     const { identity } = ctx;
 
     const name = identity.name ?? identity.nickname ?? "Neighbor";
+    // Clerk is set up to require an email. If that setting ever changes, fail
+    // clearly here instead of creating an account that never gets notified.
     const email = identity.email;
+    if (!email) fail("INVALID_INPUT", "LendLoop needs an email address on your account to send notifications.");
 
     const existing = await ctx.db
       .query("users")
@@ -71,7 +74,7 @@ export const setRole = internalMutation({
     // Admin bootstrap is rare and the table is small, so a scan is fine here.
     const matches = [];
     for await (const user of ctx.db.query("users")) {
-      if (user.email?.toLowerCase() === email.toLowerCase()) matches.push(user);
+      if (user.email.toLowerCase() === email.toLowerCase()) matches.push(user);
     }
     if (matches.length === 0) throw new Error(`No user with email ${email}. Sign in once first.`);
     if (matches.length > 1) throw new Error(`Several users share ${email}; refusing to guess.`);

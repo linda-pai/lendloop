@@ -74,7 +74,7 @@ async function findYou(ctx: MutationCtx, yourEmail?: string): Promise<Doc<"users
     if (!isDemoUser(user)) realUsers.push(user);
   }
   if (yourEmail) {
-    const match = realUsers.find((u) => u.email?.toLowerCase() === yourEmail.toLowerCase());
+    const match = realUsers.find((u) => u.email.toLowerCase() === yourEmail.toLowerCase());
     if (!match) throw new Error(`No signed-in user with email ${yourEmail}. Sign in once first.`);
     return match;
   }

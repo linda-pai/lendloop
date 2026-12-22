@@ -7,11 +7,12 @@
 import type { ReactNode } from "react";
 import { SignInButton } from "@clerk/nextjs";
 import { useStoreUser } from "@/hooks/useStoreUser";
-import { buttonClass } from "@/components/ui";
+import { buttonClass, ErrorText } from "@/components/ui";
 
 export function SignedInOnly({ children }: { children: ReactNode }) {
-  const { isLoading, isAuthenticated } = useStoreUser();
+  const { isLoading, isAuthenticated, error } = useStoreUser();
   if (isLoading) return <p className="text-sm text-zinc-500 dark:text-zinc-400">Loading...</p>;
+  if (error) return <ErrorText message={error} />;
   if (!isAuthenticated) {
     return (
       <SignInButton mode="modal">

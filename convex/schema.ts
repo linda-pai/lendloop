@@ -17,8 +17,10 @@ export default defineSchema({
     // issuer + subject from the Clerk JWT; stable across sessions.
     tokenIdentifier: v.string(),
     name: v.string(),
-    // Kept only because notifications need it. Never returned by public queries.
-    email: v.optional(v.string()),
+    // Required: every notification goes to it, and without one the core flow
+    // (being told someone wants your tool, or that a loan is overdue) breaks.
+    // Never returned by any query a user or admin can call.
+    email: v.string(),
     // Never settable from the client. Changed only by internal/admin functions.
     role,
     isTrustedLender: v.boolean(),
@@ -107,11 +109,14 @@ export default defineSchema({
     executionId: v.string(),
   }),
 
-  // JWT ids already accepted from n8n, kept until the token expires, so a
-  // captured request cannot be replayed.
+  // JWT ids already accepted from n8n, kept until the token expires, so no
+  // call runs twice: a repeat gets the stored answer or a 401 (see http.ts).
   usedTokenIds: defineTable({
     jti: v.string(),
     expiresAt: v.number(),
+    // The answer given to this token, for endpoints where repeating a call
+    // must return the same answer instead of acting twice (see http.ts).
+    response: v.optional(v.object({ status: v.number(), body: v.string() })),
   })
     .index("by_jti", ["jti"])
     .index("by_expiresAt", ["expiresAt"]),

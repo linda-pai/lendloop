@@ -5,9 +5,19 @@
 //      issued by n8n for Convex, at most five minutes old (verifyFromN8n).
 //   2. Its `purpose` claim must match the route, so a token minted for one
 //      endpoint cannot be used on another.
-//   3. Its `jti` must be unused, so a captured request cannot be replayed.
+//   3. Its `jti` (token id) is recorded on first use.
 // Only then are the claims passed to an internal function. Rejections return a
 // bare 401 with no detail; the reason goes to the Convex logs.
+//
+// A repeated token id (n8n retrying after a lost response, or someone
+// replaying a captured request) never runs the handler twice:
+// - Endpoints that change state remember their answer and give the same one
+//   again. A retry after a lost "claimed: true" still learns it holds the
+//   claim and sends the email; a replay changes nothing.
+// - The overdue list is never repeated: its answer holds email addresses,
+//   which a replay must not get back. A repeat is a bare 401.
+// - If the handler fails on our side (500), the token id is released, so the
+//   retry runs again.
 import { httpRouter } from "convex/server";
 import { ConvexError } from "convex/values";
 import type { JWTPayload } from "jose";
@@ -31,7 +41,11 @@ function claimString(claims: JWTPayload, name: string, { optional = false } = {}
   return value;
 }
 
-function fromN8n(purpose: string, handle: (ctx: ActionCtx, claims: JWTPayload) => Promise<Response>) {
+function fromN8n(
+  purpose: string,
+  handle: (ctx: ActionCtx, claims: JWTPayload) => Promise<Response>,
+  { repeatable }: { repeatable: boolean },
+) {
   return httpAction(async (ctx, request) => {
     const header = request.headers.get("Authorization") ?? "";
     const token = header.startsWith("Bearer ") ? header.slice("Bearer ".length) : "";
@@ -48,24 +62,43 @@ function fromN8n(purpose: string, handle: (ctx: ActionCtx, claims: JWTPayload) =
       console.warn(`Rejected n8n call to ${purpose}: token purpose is ${String(claims.purpose)}`);
       return unauthorized();
     }
-    const fresh = await ctx.runMutation(internal.automation.consumeTokenId, {
-      jti: claims.jti!,
+    const jti = claims.jti!;
+    const seen = await ctx.runMutation(internal.automation.consumeTokenId, {
+      jti,
       expiresAt: claims.exp! * 1000,
     });
-    if (!fresh) {
-      console.warn(`Rejected n8n call to ${purpose}: token ${claims.jti} was already used`);
+    if (!seen.fresh) {
+      if (repeatable && seen.response) {
+        console.info(`Repeated n8n call to ${purpose} with token ${jti}: same answer, nothing run`);
+        return new Response(seen.response.body, {
+          status: seen.response.status,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      console.warn(`Rejected n8n call to ${purpose}: token ${jti} was already used`);
       return unauthorized();
     }
 
+    let response: Response;
     try {
-      return await handle(ctx, claims);
+      response = await handle(ctx, claims);
     } catch (err) {
       if (err instanceof ConvexError) {
-        return json({ error: (err.data as { code?: string }).code ?? "INVALID_INPUT" }, 400);
+        response = json({ error: (err.data as { code?: string }).code ?? "INVALID_INPUT" }, 400);
+      } else {
+        console.error(`n8n call to ${purpose} failed`, err);
+        await ctx.runMutation(internal.automation.releaseTokenId, { jti });
+        return json({ error: "internal" }, 500);
       }
-      console.error(`n8n call to ${purpose} failed`, err);
-      return json({ error: "internal" }, 500);
     }
+    if (repeatable) {
+      await ctx.runMutation(internal.automation.rememberTokenResponse, {
+        jti,
+        status: response.status,
+        body: await response.clone().text(),
+      });
+    }
+    return response;
   });
 }
 
@@ -80,7 +113,7 @@ http.route({
     if (!isPlausibleToday(today, Date.now())) fail("INVALID_INPUT", "today is not plausible");
     const loans = await ctx.runQuery(internal.automation.listOverdue, { today });
     return json({ loans });
-  }),
+  }, { repeatable: false }),
 });
 
 // Daily reminders, step 2: claim one loan's reminder for today.
@@ -94,7 +127,7 @@ http.route({
       date,
     });
     return json({ ...result, key: `reminder:${claimString(claims, "loanId")}:${date}` });
-  }),
+  }, { repeatable: true }),
 });
 
 // Request notifications: claim the event before sending the email.
@@ -106,7 +139,7 @@ http.route({
       key: claimString(claims, "eventKey"),
     });
     return json(result);
-  }),
+  }, { repeatable: true }),
 });
 
 // Both workflows: report the outcome of a claimed event.
@@ -123,7 +156,7 @@ http.route({
       error: error || undefined,
     });
     return json(result, result.ok ? 200 : 404);
-  }),
+  }, { repeatable: true }),
 });
 
 // Error workflow: record a failed n8n execution so admins see it in the app.
@@ -138,7 +171,7 @@ http.route({
       executionId: claimString(claims, "executionId", { optional: true }) || "unknown",
     });
     return json({ ok: true });
-  }),
+  }, { repeatable: true }),
 });
 
 export default http;

@@ -122,7 +122,7 @@ describe("signed-out visitors", () => {
 describe("signed-in but unregistered users", () => {
   test("cannot use the app until users.store registers them", async () => {
     const { t } = await setup();
-    const stranger = t.withIdentity({ tokenIdentifier: "test|Stranger", name: "Stranger" });
+    const stranger = t.withIdentity({ tokenIdentifier: "test|Stranger", name: "Stranger", email: "stranger@example.com" });
     await expectCode(stranger.query(api.tools.list, {}), "USER_NOT_REGISTERED");
     await stranger.mutation(api.users.store, {});
     await expect(stranger.query(api.tools.list, {})).resolves.toHaveLength(1);
@@ -130,9 +130,16 @@ describe("signed-in but unregistered users", () => {
 
   test("always register as a regular user", async () => {
     const { t } = await setup();
-    const stranger = t.withIdentity({ tokenIdentifier: "test|Stranger", name: "Stranger" });
+    const stranger = t.withIdentity({ tokenIdentifier: "test|Stranger", name: "Stranger", email: "stranger@example.com" });
     await stranger.mutation(api.users.store, {});
     expect((await stranger.query(api.users.me, {}))?.role).toBe("user");
+  });
+
+  test("cannot register without an email, since notifications need one", async () => {
+    const { t } = await setup();
+    const noEmail = t.withIdentity({ tokenIdentifier: "test|NoEmail", name: "No Email" });
+    await expectCode(noEmail.mutation(api.users.store, {}), "INVALID_INPUT");
+    await expectCode(noEmail.query(api.tools.list, {}), "USER_NOT_REGISTERED");
   });
 });
 
@@ -290,6 +297,25 @@ describe("data minimization", () => {
     expect(approval(borrowerView.activity)).toMatchObject({ state: "failed", toViewer: true });
     expect(approval(ownerView.activity)).toMatchObject({ state: "failed", toViewer: false });
     expect(JSON.stringify([borrowerView, ownerView])).not.toMatch(/SMTP|@example\.com/);
+  });
+
+  test("email addresses quoted in delivery errors are masked before admins see them", async () => {
+    const { t, as, requestId } = await withPendingRequest();
+    await t.mutation(internal.automation.completeEvent, {
+      key: `request:${requestId}:pending`,
+      outcome: "failed",
+      error: "550 5.1.1 <alice@example.com>: Recipient address rejected",
+    });
+    await t.mutation(internal.automation.recordWorkflowFailure, {
+      workflow: "LendLoop: request notifications",
+      node: "Send email",
+      message: "Mailbox full for alice@example.com",
+      executionId: "42",
+    });
+    const overview = await as("Admin").query(api.automation.adminOverview, {});
+    const lastError = overview.events.find((e) => e.lastError)?.lastError;
+    expect(lastError).toBe("550 5.1.1 <<email>>: Recipient address rejected");
+    expect(overview.failures[0].message).toBe("Mailbox full for <email>");
   });
 
   test("other users' email addresses never appear in what a user can read", async () => {

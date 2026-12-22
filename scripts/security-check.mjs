@@ -244,7 +244,7 @@ async function convexChecks() {
     expectBareUnauthorized(await post(OVERDUE, await sign({ purpose: "reminder.claim", today: todayUtc() }, INBOUND)));
   });
 
-  await check("a replayed token is rejected the second time", async () => {
+  await check("a replayed overdue-list token is rejected: its answer holds email addresses", async () => {
     const token = await sign(overdueClaims(), INBOUND);
     expectStatus(await post(OVERDUE, token), 200);
     expectBareUnauthorized(await post(OVERDUE, token));
@@ -261,6 +261,16 @@ async function convexChecks() {
     const res = await post(`${CONVEX}/automation/events/claim`, await sign({ purpose: "event.claim", eventKey: testKey() }, INBOUND));
     expectStatus(res, 200);
     if (res.body?.claimed !== false) throw new Error(`expected claimed: false, got ${describe(res)}`);
+  });
+
+  await check("a repeated claim with the same token gets the same answer and runs nothing twice", async () => {
+    const token = await sign({ purpose: "event.claim", eventKey: testKey() }, INBOUND);
+    const first = await post(`${CONVEX}/automation/events/claim`, token);
+    const again = await post(`${CONVEX}/automation/events/claim`, token);
+    expectStatus(again, first.status);
+    if (JSON.stringify(again.body) !== JSON.stringify(first.body)) {
+      throw new Error(`expected the first answer ${describe(first)}, got ${describe(again)}`);
+    }
   });
 
   await check('reporting "sent" for an event that does not exist is refused', async () => {
