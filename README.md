@@ -37,16 +37,19 @@ About 10 minutes, most of it waiting for Docker. You do one thing by hand (creat
 
 ### 1. Create a Clerk application
 
-1. In the [Clerk Dashboard](https://dashboard.clerk.com), create an application with **Email** sign-in. LendLoop needs an email on every account: notifications go there, and an account without one is refused.
-2. Open **Integrations**, find **Convex** and activate it. This makes Clerk issue session tokens with `aud: "convex"`.
-3. Open **Sessions > Customize session token** and add these claims next to the existing ones, so Convex knows each user's name and email:
+1. In the [Clerk Dashboard](https://dashboard.clerk.com), create an application with **Email** sign-in. LendLoop needs an email on every account: notifications go there, and an account without one is refused. Then open **User & authentication**, select the **Password** tab and turn off **Sign-up with password**, so accounts sign up and sign in with an email code and nobody needs a password (email sign-in uses **Email verification code** by default). On the same page, under **User model**, turn on **First and last name** and make it required: other users see you by that name, and email sign-up does not provide one (Google sign-in does).
+2. Open **Integrations**, find **Convex** and activate it.
+3. Open **Sessions > Customize session token** and make the claims exactly this:
 
    ```json
    {
+     "aud": "convex",
      "email": "{{user.primary_email_address}}",
      "name": "{{user.full_name}}"
    }
    ```
+
+   `aud` is what Convex checks to accept the token (`convex/auth.config.ts` expects `applicationID: "convex"`); without it every sign-in is rejected. `email` and `name` tell Convex who the user is: notifications go to that email, and an account without one is refused.
 
 4. Open **API keys** and copy both keys into a new `.env.local`:
 
@@ -65,7 +68,7 @@ npm run setup
 `npm run setup` is safe to run again. It takes a few minutes, because each n8n command starts n8n inside the container. It:
 
 1. Checks Node, Docker and the Clerk keys.
-2. Creates a local Convex deployment if there is none. When asked, choose to run Convex **locally**; no account is needed.
+2. Creates a local Convex deployment if there is none. When Convex asks whether to log in, choose **Start without an account (run Convex locally)**, and accept the defaults for any other question.
 3. Points Convex at your Clerk instance (the URL is derived from the publishable key) and at n8n.
 4. Generates the two shared secrets, or reuses them if they exist, and stores each in Convex and in the matching n8n credential. **Secrets are passed on stdin and never written to disk, shell history or the terminal.**
 5. Creates `n8n/.env` with n8n's encryption key (mode 600, gitignored) if it does not exist, and starts n8n and Mailpit.
@@ -78,7 +81,7 @@ npm run setup
 npm run dev      # Convex and Next.js together; keep it running
 ```
 
-Open <http://localhost:3000> and sign in. With a Clerk development instance, an email like `you+clerk_test@example.com` signs in with the code `424242`, no real inbox needed.
+Open <http://localhost:3000>, click **Sign in to lend or borrow**, then **Sign up** (a new Clerk app has no accounts yet). With a Clerk development instance, an email like `you+clerk_test@example.com` is verified with the code `424242`, no real inbox needed.
 
 ### 4. Add demo data
 
@@ -88,12 +91,20 @@ In a second terminal, after you have signed in once:
 npm run seed
 ```
 
-This adds two demo neighbors (Alice Chen, a Trusted Lender, and Bob Lin), some tools, a request waiting for your approval, a request of your own, a loan of Bob's ladder that is three days overdue, and makes you an admin. With more than one real user, pass your email: `npx convex run seed:run '{"yourEmail":"you@example.com"}'`.
+This adds two demo neighbors (Alice Chen, a Trusted Lender, and Bob Lin), some tools, a request waiting for your approval, a request of your own, and a loan of Bob's ladder that is three days overdue. It picks the only real user automatically. If you signed up more than one account, name yours with the email you signed up with: `npx convex run seed:run '{"yourEmail":"you+clerk_test@example.com"}'`.
+
+You are still a **regular user**, like every new account: there is no Admin link, and `/admin` and every admin function are refused. Try the app this way first (see [Try it](#try-it)). When you want the admin page:
+
+```bash
+npm run seed:admin
+```
+
+Roles change only from the CLI, which needs access to the deployment; nothing in the app can make a user an admin.
 
 ### 5. Run the tests
 
 ```bash
-npm test                 # 38 checks, no services needed
+npm test                 # 39 checks, no services needed
 npm run test:security    # 31 checks against the running Convex and n8n
 ```
 
@@ -101,30 +112,53 @@ npm run test:security    # 31 checks against the running Convex and n8n
 | --- | --- | --- |
 | App | <http://localhost:3000> | Use `localhost`, not `127.0.0.1` |
 | Mailpit | <http://127.0.0.1:8025> | Every email lands here; in memory, cleared on restart |
-| n8n editor | <http://127.0.0.1:5678> | Create an owner account on first visit to look around |
+| n8n editor | <http://127.0.0.1:5678> | Optional, to look at the workflows or run the overdue reminder by hand. Create a local owner account on first visit: any email (nothing is sent), any name, a password of 8+ characters with a number and a capital. Forgot it? `docker compose -f n8n/docker-compose.yml exec n8n n8n user-management:reset` (workflows and credentials stay). |
 | Convex dashboard | printed by `npm run dev` | Data, logs, scheduled functions |
 
 ## Try it
 
+### Both sides, in two windows
+
+The best way to see LendLoop is as two neighbors at once, side by side. Everything happens in the app; no commands needed.
+
+1. **Window 1** is you, after `npm run seed`. You own a Circular saw and a Wheelbarrow.
+2. **Window 2**: open a second private window, go to <http://localhost:3000> and sign up as `you2+clerk_test@example.com` (code `424242`). This is a new, regular neighbor.
+3. **Window 2**, **All tools**: request your **Circular saw**. The form opens on free dates and warns about overlaps before you submit.
+4. **Window 1**, **Incoming requests**: the request appears without a reload. Mailpit (<http://127.0.0.1:8025>) has the "New borrow request" email, addressed to you only.
+5. **Window 1**: **Approve**. Window 2's **My requests** turns Booked or On loan, with "Approval email sent to you", and Mailpit has the approval email for `you2`.
+6. **Window 1**: **Mark returned** when the loan is active. In **All tools**, the saw is Available again.
+
+Try the other paths the same way: decline a request, cancel one from window 2, or list a tool in window 2 (**My listings**) and borrow it from window 1.
+
+### More to try
+
 | What | How |
 | --- | --- |
 | Public page | Sign out. Only tool names and categories are shown. |
-| Availability | **All tools** shows Available, Booked (with dates), On loan or Overdue per tool. |
-| Request a tool | The form opens on the first free dates and warns about overlaps before you submit. |
-| Approve and get notified | Approve the seeded request in **Incoming requests**, then check Mailpit. The request shows "Approval email sent to ...". |
-| Act as a demo neighbor | Demo neighbors cannot sign in to Clerk, but the Convex CLI can call a function as them, through the same access checks. See below. |
-| Overdue reminder | In the n8n editor, open **LendLoop: overdue reminders** and click **Execute workflow**. Mailpit gets one reminder. Run it again: nothing new. |
-| Failure handling | `npm run n8n:down`, create a request, open **Admin**. The notification is Queued with the error and "Next try in ...". `npm run n8n:up`, click **Retry now**: Sent, one email. |
-| Admin | Remove any listing, see all loans, mark Trusted Lenders, watch the automation panel. |
+| Availability | **All tools** shows Available, Booked (with dates), On loan or Overdue per tool. Bob's ladder is overdue in your name. |
+| Automation activity | Every request shows which emails went out, for example "Approval email sent to you · 2 minutes ago". |
+| Overdue reminder | In the n8n editor, open **LendLoop: overdue reminders** and click **Execute workflow**. Mailpit gets one reminder for Bob's ladder. Run it again: nothing new. |
+| Admin | `npm run seed:admin`, then reload window 1: an **Admin** link appears. Remove any listing, see all loans, mark Trusted Lenders, watch the automation panel. Window 2 stays regular: `/admin` and every admin function refuse it. On the regular pages admins get no extra rights over other people's tools, requests or loans. |
+| Failure handling (admin) | `npm run n8n:down`, create a request in window 2, open **Admin** in window 1. The notification is Queued with the error and "Next try in ...". `npm run n8n:up`, click **Retry now**: Sent, one email. |
 
-To approve a request for one of Bob's tools as Bob, find the request id, then approve it:
+### Without a second window
+
+The seed also adds two demo neighbors, Alice Chen and Bob Lin, with pending requests between you and them. They cannot sign in, so these commands play them. Each calls the app's ordinary functions with the neighbor's identity, through the same access checks as a signed-in user:
+
+```bash
+npm run demo:approve   # Alice or Bob approves your newest pending request
+npm run demo:decline   # ... or declines it
+npm run demo:return    # ... or marks a tool you borrowed from them as returned
+```
+
+To watch the access checks refuse someone, call a function as a neighbor who is not part of the request. Find a request id as Bob, then try to approve it as Alice:
 
 ```bash
 npx convex run requests:listIncoming '{}' --identity '{"tokenIdentifier":"seed|bob","issuer":"seed","subject":"bob","name":"Bob Lin"}'
-npx convex run requests:approve '{"requestId":"<id>"}' --identity '{"tokenIdentifier":"seed|bob","issuer":"seed","subject":"bob","name":"Bob Lin"}'
+npx convex run requests:approve '{"requestId":"<id>"}' --identity '{"tokenIdentifier":"seed|alice","issuer":"seed","subject":"alice","name":"Alice Chen"}'
 ```
 
-The same call as `seed|alice`, who is not part of that request, fails with `NOT_FOUND`.
+Alice is not part of that request, so the call fails with `NOT_FOUND`, exactly as if the id did not exist.
 
 ## Environment variables
 
@@ -322,7 +356,7 @@ The same habits matter more in healthcare: notifications without clinical detail
 
 | Command | What | Needs |
 | --- | --- | --- |
-| `npm test` | 25 access control and data minimization checks on real Convex functions (`convex-test`), 3 on repeated calls from n8n, and 10 on the date and status logic | Nothing but `npm install`; under a second |
+| `npm test` | 25 access control and data minimization checks on real Convex functions (`convex-test`), 3 on repeated calls from n8n, 1 on the demo seed, and 10 on the date and status logic | Nothing but `npm install`; under a second |
 | `npm run test:security` | 19 checks on the Convex endpoints, 3 on the outbox, 9 on the n8n webhook | Convex and n8n running |
 
 - The access tests sign in as Alice (lender), Bob (borrower), Carol (an unrelated neighbor) and an admin who is part of nothing, and assert the **error code**, not just that something threw.
@@ -365,7 +399,9 @@ Every decision, the alternatives and the trade-off are in [docs/DECISIONS.md](do
 | Webhook check fails in `npm run setup`, or n8n answers 503 | n8n is still starting. On a busy machine its first start takes minutes. Give Docker more memory, stop other containers, and run `npm run setup` again. |
 | `Connection refused` to `127.0.0.1:5678` | Docker Desktop stopped. Start it, then `npm run n8n:up`. |
 | The app on `127.0.0.1:3000` hangs | Use `http://localhost:3000`. |
-| Sign-in works but pages say you are not registered, or names are missing | Check the session token claims (Quick start, step 1.3), then sign out and in again. |
+| Signed in, but the app keeps loading or Convex logs reject the token | The session token needs `"aud": "convex"` (Quick start, step 1.3). Sign out and in again after changing it. |
+| Signed in, but pages say you are not registered, or names are missing | Check `email` and `name` in the session token claims (Quick start, step 1.3), then sign out and in again. |
+| Your name shows as "Neighbor" | Clerk did not collect a name. Turn on **First and last name** (Quick start, step 1.1), add your name under **Manage account** in the user menu, then sign out and in again. |
 | A notification stays Queued | The admin page shows the error and the next try. Fix the cause and click **Retry now**. |
 | `npm run seed` says data already exists | The seed runs once per deployment. |
 | n8n logs | `npm run n8n:logs` |
