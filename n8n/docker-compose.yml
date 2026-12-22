@@ -22,6 +22,16 @@ services:
       # Keep the n8n 2.x+ default explicit: workflows cannot read env vars,
       # including N8N_ENCRYPTION_KEY. Secrets live in n8n credentials instead.
       - N8N_BLOCK_ENV_ACCESS_IN_NODE=true
+      # Execution history stores each run's data, recipients' email addresses
+      # included. Keep only failed runs (needed to debug them), never
+      # successful or manual ones, and delete what is kept after 7 days.
+      # Each workflow sets the same in its own settings.
+      - EXECUTIONS_DATA_SAVE_ON_SUCCESS=none
+      - EXECUTIONS_DATA_SAVE_ON_ERROR=all
+      - EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS=false
+      - EXECUTIONS_DATA_SAVE_ON_PROGRESS=false
+      - EXECUTIONS_DATA_PRUNE=true
+      - EXECUTIONS_DATA_MAX_AGE=168
     extra_hosts:
       - "host.docker.internal:host-gateway" # lets n8n reach the local Convex backend
     volumes:
