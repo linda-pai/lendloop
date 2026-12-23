@@ -10,8 +10,26 @@ The CRUD is the easy part. Most of the effort went into three things, each backe
 - **The n8n integration is signed in both directions and verifiable.** Every message is an HS256 JWT with its own secret per direction, bound to an issuer, an audience, a purpose and a single-use id. A transactional outbox plus claim-before-send means no notification is lost or sent twice. (`npm run test:security`, 31 checks that forge, replay and tamper with requests)
 - **Failures are visible.** Admins see every notification with its status, last error, when it was last tried and when it retries next, and can retry it. Each request shows which emails went out, for example "Overdue reminder sent to Bob · 2 days ago".
 
+## Demo video
+
+A 2-minute walkthrough, captioned, no sound needed:
+
+https://github.com/user-attachments/assets/8ecfd822-fa42-4aa2-a6e8-24a3e9b76a58
+
+| Time | What happens |
+| --- | --- |
+| 0:00 | Signed out: only tool names and categories |
+| 0:20 | Approving a request; the tool shows its booked dates |
+| 0:24 | A second neighbor (right): free dates by default, overlaps warned and blocked |
+| 0:32 | The request appears live on the other side; each person gets only their own email |
+| 0:40 | Bob tries to approve a request he is not part of: `NOT_FOUND` |
+| 0:55 | `npm test`, then `npm run test:security`: a bare 401 for every forged call, the reasons only in the server log |
+| 1:16 | n8n down: the notification is queued, the admin sees the error and next retry; Retry now sends one email |
+| 1:36 | Overdue reminder run twice: one email |
+
 ## Contents
 
+- [Demo video](#demo-video)
 - [Quick start](#quick-start)
 - [Try it](#try-it)
 - [Environment variables](#environment-variables)
