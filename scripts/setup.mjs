@@ -58,7 +58,8 @@ function run(cmd, args, { input, interactive = false, allowFail = false } = {}) 
 }
 
 const convex = (args, options) => run("npx", ["convex", ...args], options);
-const n8n = (args, input) => run("docker", [...COMPOSE, "exec", "-T", "n8n", "n8n", ...args], { input });
+const n8n = (args, input, options = {}) =>
+  run("docker", [...COMPOSE, "exec", "-T", "n8n", "n8n", ...args], { input, ...options });
 
 function readEnvFile(path) {
   const values = {};
@@ -68,6 +69,17 @@ function readEnvFile(path) {
     if (match) values[match[1]] = match[2].replace(/^["']|["']$/g, "");
   }
   return values;
+}
+
+/**
+ * Waits until n8n can take CLI commands. `/healthz` answers as soon as the
+ * process is up; `/healthz/readiness` waits for the database and its
+ * migrations. A CLI command started before that runs the same migrations at
+ * the same time and fails ("duplicate column name").
+ */
+async function waitForN8n() {
+  await waitFor(`${N8N_URL}/healthz`, "n8n");
+  await waitFor(`${N8N_URL}/healthz/readiness`, "n8n's database");
 }
 
 async function waitFor(url, what) {
@@ -168,7 +180,7 @@ if (existsSync("n8n/.env") && readEnvFile("n8n/.env").N8N_ENCRYPTION_KEY) {
 }
 
 run("docker", [...COMPOSE, "up", "-d"]);
-await waitFor(`${N8N_URL}/healthz`, "n8n");
+await waitForN8n();
 ok(`n8n is up at ${N8N_URL}, Mailpit at http://127.0.0.1:8025`);
 
 // ---------------------------------------------------------------------------
@@ -189,7 +201,12 @@ const credentials = [
   { ...CREDENTIALS.smtp, type: "smtp", data: { host: "mailpit", port: 1025, secure: false } },
 ];
 // n8n encrypts plain credential data with N8N_ENCRYPTION_KEY on import.
-n8n(["import:credentials", "--input=/dev/stdin"], JSON.stringify(credentials));
+// First n8n command on a fresh install: if it still collides with n8n's own
+// startup, wait and try once more.
+if (n8n(["import:credentials", "--input=/dev/stdin"], JSON.stringify(credentials), { allowFail: true }).status !== 0) {
+  await new Promise((resolve) => setTimeout(resolve, 10_000));
+  n8n(["import:credentials", "--input=/dev/stdin"], JSON.stringify(credentials));
+}
 ok("3 credentials imported (secrets sent on stdin, never written to disk)");
 
 for (const name of WORKFLOWS) {
@@ -203,7 +220,7 @@ for (const name of WORKFLOWS) {
 // The running n8n only registers webhooks and schedules for published
 // workflows when it starts.
 run("docker", [...COMPOSE, "restart", "n8n"]);
-await waitFor(`${N8N_URL}/healthz`, "n8n");
+await waitForN8n();
 
 // n8n answers /healthz before it has registered the published workflows, and
 // a busy machine can take a while. Poll until an unsigned call is refused
