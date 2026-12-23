@@ -8,6 +8,8 @@ export const toolCategory = v.union(
   v.literal("power_tools"),
   v.literal("hand_tools"),
   v.literal("garden"),
+  v.literal("kitchen"),
+  v.literal("camping"),
   v.literal("ladders"),
   v.literal("cleaning"),
   v.literal("other"),

@@ -161,6 +161,18 @@ export const run = internalMutation({
       condition: "new",
       description: "Metric and imperial, 94 pieces.",
     });
+    await addTool(ctx, alice, {
+      name: "Stand mixer",
+      category: "kitchen",
+      condition: "good",
+      description: "5 L bowl, dough hook and whisk. Heavy, best picked up by car.",
+    });
+    await addTool(ctx, bob, {
+      name: "Camping tent",
+      category: "camping",
+      condition: "fair",
+      description: "Sleeps four. Poles and pegs complete, one small patch.",
+    });
 
     // History between the two neighbors.
     await addLoan(ctx, washer, alice, bob, addDays(today, -20), addDays(today, -18), true);
