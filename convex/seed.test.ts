@@ -29,3 +29,16 @@ test("the seed leaves you a regular user; seed:admin finds you even after a seco
   expect((await you.query(api.users.me, {}))?.role).toBe("admin");
   expect((await second.query(api.users.me, {}))?.role).toBe("user");
 });
+
+test("seed:reset clears the demo and keeps real accounts, so the seed can run again", async () => {
+  const t = convexTest(schema, modules);
+  const you = await signUp(t, "you");
+  await t.mutation(internal.seed.run, {});
+  await t.mutation(internal.seed.makeAdmin, {});
+  await t.mutation(internal.seed.reset, {});
+
+  expect(await you.query(api.users.me, {})).toMatchObject({ role: "user" });
+  expect(await you.query(api.tools.list, {})).toHaveLength(0);
+  await t.mutation(internal.seed.run, {});
+  expect((await you.query(api.tools.list, {})).length).toBeGreaterThan(0);
+});

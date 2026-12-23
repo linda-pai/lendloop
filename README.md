@@ -27,7 +27,7 @@ The CRUD is the easy part. Most of the effort went into three things, each backe
 
 ## Quick start
 
-About 10 minutes, most of it waiting for Docker. You do one thing by hand (create a Clerk app); `npm run setup` does the rest.
+About 15 minutes from clone to passing tests, much of it waiting for Docker and n8n's first start. You do one thing by hand (create a Clerk app); `npm run setup` does the rest.
 
 ### Prerequisites
 
@@ -85,26 +85,24 @@ Open <http://localhost:3000>, click **Sign in to lend or borrow**, then **Sign u
 
 ### 4. Add demo data
 
-In a second terminal, after you have signed in once:
+After you have signed up, in a second terminal:
 
 ```bash
 npm run seed
 ```
 
-This adds two demo neighbors (Alice Chen, a Trusted Lender, and Bob Lin), some tools, a request waiting for your approval, a request of your own, and a loan of Bob's ladder that is three days overdue. It picks the only real user automatically. If you signed up more than one account, name yours with the email you signed up with: `npx convex run seed:run '{"yourEmail":"you+clerk_test@example.com"}'`.
+This adds two demo neighbors (Alice and Bob), their tools, requests between you and them, and a loan of Bob's ladder that is overdue.
 
-You are still a **regular user**, like every new account: there is no Admin link, and `/admin` and every admin function are refused. Try the app this way first (see [Try it](#try-it)). When you want the admin page:
+You are still a **regular user**: no Admin link. When you want the admin page, run `npm run seed:admin`. Roles can only change from the CLI, never from the app.
 
-```bash
-npm run seed:admin
-```
+If you signed up a second account before seeding, name yours: `npx convex run seed:run '{"yourEmail":"you+clerk_test@example.com"}'`.
 
-Roles change only from the CLI, which needs access to the deployment; nothing in the app can make a user an admin.
+To start over, `npm run seed:reset` clears the demo data (accounts stay, as regular users), then `npm run seed` again. Mailpit has a **Delete all** button for old emails.
 
 ### 5. Run the tests
 
 ```bash
-npm test                 # 39 checks, no services needed
+npm test                 # 40 checks, no services needed
 npm run test:security    # 31 checks against the running Convex and n8n
 ```
 
@@ -121,12 +119,13 @@ npm run test:security    # 31 checks against the running Convex and n8n
 
 The best way to see LendLoop is as two neighbors at once, side by side. Everything happens in the app; no commands needed.
 
-1. **Window 1** is you, after `npm run seed`. You own a Circular saw and a Wheelbarrow.
-2. **Window 2**: open a second private window, go to <http://localhost:3000> and sign up as `you2+clerk_test@example.com` (code `424242`). This is a new, regular neighbor.
-3. **Window 2**, **All tools**: request your **Circular saw**. The form opens on free dates and warns about overlaps before you submit.
-4. **Window 1**, **Incoming requests**: the request appears without a reload. Mailpit (<http://127.0.0.1:8025>) has the "New borrow request" email, addressed to you only.
-5. **Window 1**: **Approve**. Window 2's **My requests** turns Booked or On loan, with "Approval email sent to you", and Mailpit has the approval email for `you2`.
-6. **Window 1**: **Mark returned** when the loan is active. In **All tools**, the saw is Available again.
+1. **Window 1** is you, after `npm run seed`. You own a Circular saw, and Alice has asked to borrow it.
+2. **Window 1**, **Incoming requests**: **Approve** Alice's request. Mailpit (<http://127.0.0.1:8025>) gets the approval email for Alice. In **All tools**, the saw is still Available, with "Booked" and Alice's dates underneath.
+3. **Window 2**: open <http://localhost:3000> in a **different browser** (or a guest profile) and sign up as `you2+clerk_test@example.com` (code `424242`). This is a new, regular neighbor. Two private windows of the same browser share their cookies, so they would be the same person.
+4. **Window 2**, **All tools**: request the **Circular saw**. The form lists Alice's booked dates and opens on free ones. Pick dates that overlap hers: it warns you and disables **Send request**. Pick free dates and send.
+5. **Window 1**, **Incoming requests**: the request appears without a reload, and Mailpit has the "New borrow request" email, addressed to you only.
+6. **Window 1**: **Approve**. Window 2's **My requests** turns Booked, with "Approval email sent to you", and Mailpit has the approval email for `you2`.
+7. **Window 1**: **Mark returned** once a loan is active.
 
 Try the other paths the same way: decline a request, cancel one from window 2, or list a tool in window 2 (**My listings**) and borrow it from window 1.
 
@@ -356,7 +355,7 @@ The same habits matter more in healthcare: notifications without clinical detail
 
 | Command | What | Needs |
 | --- | --- | --- |
-| `npm test` | 25 access control and data minimization checks on real Convex functions (`convex-test`), 3 on repeated calls from n8n, 1 on the demo seed, and 10 on the date and status logic | Nothing but `npm install`; under a second |
+| `npm test` | 25 access control and data minimization checks on real Convex functions (`convex-test`), 3 on repeated calls from n8n, 2 on the demo seed, and 10 on the date and status logic | Nothing but `npm install`; under a second |
 | `npm run test:security` | 19 checks on the Convex endpoints, 3 on the outbox, 9 on the n8n webhook | Convex and n8n running |
 
 - The access tests sign in as Alice (lender), Bob (borrower), Carol (an unrelated neighbor) and an admin who is part of nothing, and assert the **error code**, not just that something threw.
@@ -403,7 +402,7 @@ Every decision, the alternatives and the trade-off are in [docs/DECISIONS.md](do
 | Signed in, but pages say you are not registered, or names are missing | Check `email` and `name` in the session token claims (Quick start, step 1.3), then sign out and in again. |
 | Your name shows as "Neighbor" | Clerk did not collect a name. Turn on **First and last name** (Quick start, step 1.1), add your name under **Manage account** in the user menu, then sign out and in again. |
 | A notification stays Queued | The admin page shows the error and the next try. Fix the cause and click **Retry now**. |
-| `npm run seed` says data already exists | The seed runs once per deployment. |
+| `npm run seed` says data already exists | Run `npm run seed:reset` first, then `npm run seed`. |
 | n8n logs | `npm run n8n:logs` |
 
 Do not run `docker compose down -v` unless you want to delete n8n's data. Do not change `N8N_ENCRYPTION_KEY` after setup: n8n could no longer read its credentials. Re-running `npm run setup` restores both.

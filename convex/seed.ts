@@ -218,3 +218,33 @@ export const makeAdmin = internalMutation({
     return { user: you.name, role: "admin" };
   },
 });
+
+/**
+ * Clears the demo so `npm run seed` can run again: every tool, request, loan
+ * and automation record, and the demo neighbors. Real accounts stay (their
+ * owners may be signed in) and go back to the regular role. Internal: CLI only.
+ */
+export const reset = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const tables = ["borrowRequests", "loans", "tools", "automationEvents", "automationFailures", "usedTokenIds"] as const;
+    let removed = 0;
+    for (const table of tables) {
+      for await (const doc of ctx.db.query(table)) {
+        await ctx.db.delete(table, doc._id);
+        removed++;
+      }
+    }
+    let accounts = 0;
+    for await (const user of ctx.db.query("users")) {
+      if (isDemoUser(user)) {
+        await ctx.db.delete("users", user._id);
+        removed++;
+      } else {
+        if (user.role !== "user") await ctx.db.patch("users", user._id, { role: "user" });
+        accounts++;
+      }
+    }
+    return { removed, accountsKept: accounts, next: "npm run seed" };
+  },
+});
