@@ -13,7 +13,7 @@
 // The HTTP endpoints in ./http.ts verify n8n's signature, then call the
 // internal functions below. None of these are reachable from a browser.
 import { v } from "convex/values";
-import { env, internalAction, internalMutation, internalQuery } from "./_generated/server";
+import { env, internalAction, internalMutation, internalQuery, type MutationCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { signForN8n } from "./lib/automationTokens";
 import { fail } from "./lib/errors";
@@ -36,7 +36,14 @@ const MAX_TEXT = 500;
 const appUrl = (path: string) =>
   `${(env.APP_BASE_URL ?? "http://localhost:3000").replace(/\/$/, "")}${path}`;
 
-const clip = (text: string) => (text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}...` : text);
+// Error text is kept in the database and shown to admins. Mail servers often
+// quote the recipient's address in errors ("550 <bob@example.com> unknown"),
+// so addresses are masked before anything is stored. The reason stays.
+const EMAIL_ADDRESS = /[^\s<>()[\]"',;:@]+@[^\s<>()[\]"',;:@]+\.[a-z]{2,}/gi;
+const clip = (text: string) => {
+  const masked = text.replace(EMAIL_ADDRESS, "<email>");
+  return masked.length > MAX_TEXT ? `${masked.slice(0, MAX_TEXT)}...` : masked;
+};
 
 // ---------------------------------------------------------------------------
 // Delivery to n8n.
@@ -64,7 +71,7 @@ export const deliveryPayload = internalQuery({
       eventKey: event.key,
       requestStatus: event.requestStatus ?? request.status,
       actionUrl: appUrl(recipientIsOwner ? "/incoming" : "/requests"),
-      recipientEmail: recipient.email ?? null,
+      recipientEmail: recipient.email,
       recipientName: recipient.name,
       otherPartyName: other?.name ?? "A neighbor",
       toolName: tool?.name ?? "a tool",
@@ -82,30 +89,23 @@ export const deliver = internalAction({
 
     let error: string | null = null;
     let outcomeUnknown = false;
-    if (!payload.recipientEmail) {
-      error = "Recipient has no email address";
-    } else {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), DELIVERY_TIMEOUT_MS);
-      try {
-        const token = await signForN8n(
-          { purpose: "request.notify", ...payload },
-          env.N8N_OUTBOUND_SECRET,
-        );
-        const res = await fetch(`${env.N8N_WEBHOOK_BASE_URL}/webhook/lendloop-request-event`, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-          body: "{}", // the signed token carries the message
-          signal: controller.signal,
-        });
-        if (!res.ok) error = `n8n responded ${res.status}`;
-      } catch (err) {
-        error = err instanceof Error ? err.message : String(err);
-        // We gave up waiting. n8n may still be sending, or may already have sent.
-        outcomeUnknown = controller.signal.aborted;
-      } finally {
-        clearTimeout(timeout);
-      }
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), DELIVERY_TIMEOUT_MS);
+    try {
+      const token = await signForN8n({ purpose: "request.notify", ...payload }, env.N8N_OUTBOUND_SECRET);
+      const res = await fetch(`${env.N8N_WEBHOOK_BASE_URL}/webhook/lendloop-request-event`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: "{}", // the signed token carries the message
+        signal: controller.signal,
+      });
+      if (!res.ok) error = `n8n responded ${res.status}`;
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err);
+      // We gave up waiting. n8n may still be sending, or may already have sent.
+      outcomeUnknown = controller.signal.aborted;
+    } finally {
+      clearTimeout(timeout);
     }
     if (error) {
       await ctx.runMutation(internal.automation.recordDeliveryFailure, { eventId, error, outcomeUnknown });
@@ -162,16 +162,42 @@ export const recordDeliveryFailure = internalMutation({
 // Called by the HTTP endpoints after n8n's signature is verified.
 
 /** Records a JWT id; false if it was already used (a replay). */
+async function findTokenId(ctx: MutationCtx, jti: string) {
+  return await ctx.db
+    .query("usedTokenIds")
+    .withIndex("by_jti", (q) => q.eq("jti", jti))
+    .unique();
+}
+
+/**
+ * Records a token id on first use. A repeat gets the answer stored for the
+ * first use, if there is one, so the caller can return it unchanged.
+ */
 export const consumeTokenId = internalMutation({
   args: { jti: v.string(), expiresAt: v.number() },
   handler: async (ctx, { jti, expiresAt }) => {
-    const seen = await ctx.db
-      .query("usedTokenIds")
-      .withIndex("by_jti", (q) => q.eq("jti", jti))
-      .unique();
-    if (seen) return false;
+    const seen = await findTokenId(ctx, jti);
+    if (seen) return { fresh: false, response: seen.response ?? null };
     await ctx.db.insert("usedTokenIds", { jti, expiresAt });
-    return true;
+    return { fresh: true, response: null };
+  },
+});
+
+/** Stores the answer to a token, so a repeat of the same call gets it again. */
+export const rememberTokenResponse = internalMutation({
+  args: { jti: v.string(), status: v.number(), body: v.string() },
+  handler: async (ctx, { jti, status, body }) => {
+    const seen = await findTokenId(ctx, jti);
+    if (seen) await ctx.db.patch("usedTokenIds", seen._id, { response: { status, body } });
+  },
+});
+
+/** The call failed on our side: let a retry with the same token run again. */
+export const releaseTokenId = internalMutation({
+  args: { jti: v.string() },
+  handler: async (ctx, { jti }) => {
+    const seen = await findTokenId(ctx, jti);
+    if (seen && !seen.response) await ctx.db.delete("usedTokenIds", seen._id);
   },
 });
 
@@ -210,7 +236,7 @@ export const listOverdue = internalQuery({
         ctx.db.get("tools", loan.toolId),
         ctx.db.get("users", loan.lenderId),
       ]);
-      if (!borrower?.email) continue;
+      if (!borrower) continue;
       const daysOverdue = Math.round(
         (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${loan.dueDate}T00:00:00Z`)) / 86_400_000,
       );

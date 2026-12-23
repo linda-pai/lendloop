@@ -500,7 +500,11 @@
     "timeSavedMode": "fixed",
     "errorWorkflow": "ostqdy6rUQlNm12v",
     "callerPolicy": "workflowsFromSameOwner",
-    "availableInMCP": false
+    "availableInMCP": false,
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
   },
   "versionId": "3ec6c4f3-9b24-441d-8d9c-691a4bb58ab4",
   "nodeGroups": [],

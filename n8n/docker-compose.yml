@@ -1,6 +1,10 @@
+# Fixed project name, so containers and the volume are lendloop-* whatever
+# the folder is called, and never shared with another compose project.
+name: lendloop
+
 services:
   n8n:
-    image: docker.n8n.io/n8nio/n8n:latest # pin to a fixed version after first run
+    image: docker.n8n.io/n8nio/n8n:3.6.6 # pinned: the workflows were built and tested on it
     restart: unless-stopped
     ports:
       - "127.0.0.1:5678:5678" # bind to localhost only
@@ -18,6 +22,16 @@ services:
       # Keep the n8n 2.x+ default explicit: workflows cannot read env vars,
       # including N8N_ENCRYPTION_KEY. Secrets live in n8n credentials instead.
       - N8N_BLOCK_ENV_ACCESS_IN_NODE=true
+      # Execution history stores each run's data, recipients' email addresses
+      # included. Keep only failed runs (needed to debug them), never
+      # successful or manual ones, and delete what is kept after 7 days.
+      # Each workflow sets the same in its own settings.
+      - EXECUTIONS_DATA_SAVE_ON_SUCCESS=none
+      - EXECUTIONS_DATA_SAVE_ON_ERROR=all
+      - EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS=false
+      - EXECUTIONS_DATA_SAVE_ON_PROGRESS=false
+      - EXECUTIONS_DATA_PRUNE=true
+      - EXECUTIONS_DATA_MAX_AGE=168
     extra_hosts:
       - "host.docker.internal:host-gateway" # lets n8n reach the local Convex backend
     volumes:
@@ -27,7 +41,7 @@ services:
   # compose network; nothing leaves the machine and no SMTP credentials exist.
   # Read the caught mail at http://localhost:8025.
   mailpit:
-    image: axllent/mailpit:latest # pin to a fixed version after first run
+    image: axllent/mailpit:v1.35.1 # pinned to the version this was tested with
     restart: unless-stopped
     ports:
       - "127.0.0.1:8025:8025" # web UI only; SMTP (1025) is not published to the host

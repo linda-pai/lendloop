@@ -6,6 +6,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "setup": "node scripts/setup.mjs",
     "dev": "npm-run-all --parallel --print-label dev:backend dev:frontend",
     "predev": "convex dev --until-success",
     "dev:frontend": "next dev --hostname localhost",
@@ -14,6 +15,11 @@
     "n8n:down": "docker compose -f n8n/docker-compose.yml stop",
     "n8n:logs": "docker compose -f n8n/docker-compose.yml logs --tail 50 -f n8n",
     "seed": "convex run seed:run",
+    "seed:admin": "convex run seed:makeAdmin",
+    "seed:reset": "convex run seed:reset",
+    "demo:approve": "node scripts/demo.mjs approve",
+    "demo:decline": "node scripts/demo.mjs decline",
+    "demo:return": "node scripts/demo.mjs return",
     "test": "vitest run",
     "test:security": "node scripts/security-check.mjs",
     "build": "next build",
